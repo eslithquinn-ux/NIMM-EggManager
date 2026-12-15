@@ -17,3 +17,6 @@ Enable `allowInspection` in the generated server config `nimmerland_egg_manager-
 
 ## CI
 The Build alpha workflow fetches exact public dependencies by SHA-512 from Modrinth and verifies the downloads before compiling. If the uploaded binaries are not indexed publicly, CI will fail rather than silently substitute another version. Successful builds publish a JAR artifact. No runtime tests have been completed.
+
+## Experimental client tooltips
+With the synchronized server inspection policy enabled, the client tooltip event adds available plaintext species, form, nature, ability, gender, classification and base-rate incubation duration. Install the mod on both client and server. This feature is pending compilation and multiplayer verification; it must not be used as an access-control boundary for plaintext already present on a client. No slot overlays, counters or sorting are implemented yet.
