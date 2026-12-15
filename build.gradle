@@ -5,3 +5,7 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 neoForge { version = '21.1.265' }
 repositories { mavenCentral() }
 dependencies { compileOnly fileTree(dir: 'libs', include: ['*.jar']) }
+
+dependencies {
+    compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.1.21'
+}
