@@ -22,8 +22,15 @@ public final class EggTooltips {
                 default -> ChatFormatting.GRAY;
             };
             lines.add(Component.literal("Egg Manager: " + egg.kind()).withStyle(color));
-            // Fail closed until the viewer-specific Pokédex lookup is verified.
-            add(lines, "Species", "???");
+            boolean known = DexVisibility.canReveal(
+                com.cobblemon.mod.common.client.CobblemonClient.INSTANCE.getClientPokedexData(), egg.species());
+            add(lines, "Species", known ? egg.species() : "???");
+            if (known) {
+                add(lines, "Form", egg.form());
+                add(lines, "Nature", egg.nature());
+                add(lines, "Ability", egg.ability());
+                add(lines, "Gender", egg.gender());
+            }
             if (egg.ticks() != null && egg.ticks() >= 0) {
                 long seconds = (egg.ticks().longValue() + 19) / 20;
                 lines.add(Component.literal("Incubation: " + seconds / 60 + "m " + seconds % 60 + "s (base rate)").withStyle(ChatFormatting.GRAY));
