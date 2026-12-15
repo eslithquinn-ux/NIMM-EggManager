@@ -20,7 +20,10 @@ public final class EggManager {
             .define("allowInspection", false);
         SPEC = builder.build();
     }
-    public EggManager(ModContainer container) {
+    public EggManager(ModContainer container, net.neoforged.bus.api.IEventBus modBus) {
+        modBus.addListener(InspectionPolicy::register);
+        NeoForge.EVENT_BUS.addListener(InspectionPolicy::login);
+        NeoForge.EVENT_BUS.addListener(InspectionPolicy::tick);
         container.registerConfig(ModConfig.Type.SERVER, SPEC);
         container.registerConfig(ModConfig.Type.CLIENT, EggDisplayConfig.SPEC);
         NeoForge.EVENT_BUS.addListener(EggManager::registerCommands);
@@ -34,18 +37,18 @@ public final class EggManager {
             .then(Commands.literal("inspect").executes(context -> {
                 var source = context.getSource();
                 var player = source.getPlayerOrException();
-                var snapshot = EggReader.inspect(player.getMainHandItem(), ALLOW_INSPECTION.get());
+                var snapshot = EggReader.inspect(player.getMainHandItem(), InspectionPolicy.serverAllows(),
+                    species -> DexVisibility.canReveal(
+                        com.cobblemon.mod.common.Cobblemon.INSTANCE.getPlayerDataManager().getPokedexData(player), species));
                 if (snapshot.isEmpty()) {
                     source.sendFailure(Component.literal("No inspectable egg in main hand, or inspection is disabled."));
                     return 0;
                 }
                 var egg = snapshot.get();
-                boolean known = DexVisibility.canReveal(
-                    com.cobblemon.mod.common.Cobblemon.INSTANCE.getPlayerDataManager().getPokedexData(player), egg.species());
-                source.sendSuccess(() -> Component.literal("Egg: " + (known ? egg.species() : "???")
-                    + " | classification: " + egg.kind() + " | remaining ticks: " + egg.ticks()
-                    + (known ? " | form: " + egg.form() + " | nature: " + egg.nature()
-                    + " | ability: " + egg.ability() + " | gender: " + egg.gender() : "")), false);
+                source.sendSuccess(() -> Component.literal(egg.hidden() ? "Egg: ???" : "Egg: " + egg.species()
+                    + " | classification: " + egg.kind() + " | remaining ticks: " + java.util.Objects.toString(egg.ticks(), "?")
+                    + " | form: " + java.util.Objects.toString(egg.form(), "?") + " | nature: " + java.util.Objects.toString(egg.nature(), "?")
+                    + " | ability: " + java.util.Objects.toString(egg.ability(), "?") + " | gender: " + java.util.Objects.toString(egg.gender(), "?")), false);
                 return 1;
             })));
     }

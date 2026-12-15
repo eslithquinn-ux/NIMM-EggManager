@@ -4,16 +4,26 @@ version = '0.1.0-alpha'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 neoForge { version = '21.1.265' }
 repositories { mavenCentral() }
-dependencies { compileOnly fileTree(dir: 'libs', include: ['*.jar']) }
-
 dependencies {
+    compileOnly fileTree(dir: 'libs', include: ['*.jar'])
     compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.1.21'
-}
-
-dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation fileTree(dir: 'libs', include: ['*.jar'])
     testImplementation 'org.jetbrains.kotlin:kotlin-stdlib:2.1.21'
 }
-test { useJUnitPlatform() }
+test {
+    useJUnitPlatform()
+    workingDir = layout.buildDirectory.dir("test-work").get().asFile
+    doFirst { workingDir.mkdirs() }
+}
+
+// ModDevGradle wires the game libraries to main. Exercise the same types in unit tests.
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.runtimeClasspath
+
+// Optional class/signature checks. These JARs never enter the shipped mod.
+if (project.hasProperty('storageJars')) {
+    sourceSets.test.java.srcDir 'src/storageTest/java'
+    dependencies { testRuntimeOnly fileTree(dir: project.property('storageJars'), include: ['*.jar']) }
+}

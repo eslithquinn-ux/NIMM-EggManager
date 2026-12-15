@@ -1,5 +1,9 @@
 package land.nimmerland.eggmanager;
 
+import it.unimi.dsi.fastutil.objects.Object2LongOpenCustomHashMap;
+import net.minecraft.world.item.ItemStackLinkedSet;
+import java.util.Collection;
+import java.util.function.Predicate;
 import ludichat.cobbreeding.PokemonEgg;
 import net.minecraft.world.item.ItemStack;
 
@@ -15,26 +19,23 @@ public final class EggStackSafety {
         return ItemStack.isSameItemSameComponents(first, second);
     }
     /** Compare egg multisets without modifying stacks; caller supplies stable before/after snapshots. */
-    public static boolean preservesEggs(java.util.Collection<ItemStack> before, java.util.Collection<ItemStack> after) {
-        var remaining = new java.util.ArrayList<ItemStack>();
-        var quantities = new java.util.ArrayList<Long>();
-        for (ItemStack stack : before) {
-            if (!isEgg(stack)) continue;
-            remaining.add(stack.copy());
-            quantities.add((long) stack.getCount());
+    public static boolean preservesEggs(Collection<ItemStack> before, Collection<ItemStack> after) {
+        return preservesQuantities(before, after, EggStackSafety::isEgg);
+    }
+
+    static boolean preservesQuantities(Collection<ItemStack> before, Collection<ItemStack> after,
+                                       Predicate<ItemStack> include) {
+        var remaining = new Object2LongOpenCustomHashMap<ItemStack>(ItemStackLinkedSet.TYPE_AND_TAG);
+        for (var stack : before) {
+            if (include.test(stack)) remaining.addTo(stack, stack.getCount());
         }
-        for (ItemStack stack : after) {
-            if (!isEgg(stack)) continue;
-            long needed = stack.getCount();
-            for (int i=0; i<remaining.size() && needed>0; i++) {
-                if (!ItemStack.isSameItemSameComponents(remaining.get(i),stack)) continue;
-                long used = Math.min(needed, quantities.get(i));
-                quantities.set(i, quantities.get(i)-used);
-                needed -= used;
-            }
-            if (needed != 0) return false;
+        for (var stack : after) {
+            if (!include.test(stack)) continue;
+            long previous = remaining.addTo(stack, -stack.getCount());
+            if (previous < stack.getCount()) return false;
+            if (previous == stack.getCount()) remaining.removeLong(stack);
         }
-        return quantities.stream().allMatch(n -> n == 0L);
+        return remaining.isEmpty();
     }
     public static boolean preservesStack(ItemStack before, ItemStack after) {
         return before.getCount() == after.getCount()

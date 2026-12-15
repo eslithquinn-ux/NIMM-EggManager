@@ -3,6 +3,10 @@
 Egg Manager is read-only. It does not intercept external transactions or alter maximum stack sizes.
 The EggStackSafety helpers are advisory and do not enforce third-party behavior.
 
+## API checks
+
+Class and signature checks used Sophisticated Core 1.5.25.2451, Storage 1.6.15.2219, Backpacks 3.26.19.2243 and Tom's Simple Storage 2.4.2 for NeoForge. Tom's version was selected for testing. Confirm the installed version before relying on the adapter. A reflection mismatch disables the terminal view with a one-time warning.
+
 ## Acceptance matrix (not yet executed)
 
 - Vanilla, Sophisticated Storage, Sophisticated Backpacks, Tom's terminal: move eggs, reopen menu, compare quantities and all item components.
