@@ -75,7 +75,10 @@ public final class EggOrganizerAccess {
         long now = System.nanoTime();
         if (refreshedAt == 0 || now - refreshedAt >= 250_000_000L) {
         var entries = new ArrayList<EggOrganization.Entry>();
-        for (var slot : screen.getMenu().slots) {
+        if (TomTerminalAdapter.isTerminal(screen.getMenu())) {
+            entries.addAll(TomTerminalAdapter.read(screen.getMenu(), species ->
+                DexVisibility.canReveal(com.cobblemon.mod.common.client.CobblemonClient.INSTANCE.getClientPokedexData(),species)).orElse(java.util.List.of()));
+        } else for (var slot : screen.getMenu().slots) {
             if (!StorageSlotPolicy.includes(slot)) continue;
             EggReader.inspect(slot.getItem(), true).ifPresent(egg -> entries.add(
                 EggOrganization.project(slot.index,slot.getItem().getCount(),egg,species ->
@@ -98,7 +101,7 @@ public final class EggOrganizerAccess {
         g.pose().pushPose();
         g.pose().translate(0,0,500);
         g.fill(0,0,w,h,0xF0202028);
-        g.drawCenteredString(mc.font,"Egg Organizer | "+sort,w/2,12,0xFFFFFFFF);
+        g.drawCenteredString(mc.font,(TomTerminalAdapter.isTerminal(screen.getMenu())?"Network Eggs | ":"Egg Organizer | ")+sort,w/2,12,0xFFFFFFFF);
         g.drawCenteredString(mc.font,"Tab: sort | F: search | R: rarity | Arrows: page",w/2,27,0xFFAAAAAA);
         g.drawCenteredString(mc.font,"Search: "+query+(searching?"_":"")+" | "+(rarity==0?"All":EggReader.Kind.values()[rarity-1].name()),w/2,42,0xFFFFFFFF);
         g.drawCenteredString(mc.font,"I: IV "+(minIV==0?"Any":minIV+"+")+" | T: Timer "+(timerFilter==0?"Any":TIMER_LIMITS[timerFilter]/1200+"m max"),w/2,55,0xFFAAAAAA);
