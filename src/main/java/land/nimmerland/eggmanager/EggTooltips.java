@@ -12,7 +12,7 @@ public final class EggTooltips {
     private EggTooltips() {}
     @SubscribeEvent
     public static void onTooltip(ItemTooltipEvent event) {
-        if (event.getEntity() == null || !EggManager.inspectionAllowed()) return;
+        if (!EggDisplayConfig.SPEC.isLoaded() || !EggDisplayConfig.TOOLTIPS.get() || event.getEntity() == null || !EggManager.inspectionAllowed()) return;
         EggReader.inspect(event.getItemStack(), true).ifPresent(egg -> {
             var lines = event.getToolTip();
             var color = switch (egg.kind()) {
