@@ -41,6 +41,18 @@ public final class EggSlotOverlay {
                     graphics.fill(x-1,y,x,y+16,color);
                     graphics.fill(x+16,y,x+17,y+16,color);
                 }
+                if (EggDisplayConfig.IVS.get() && EggDisplayConfig.IV_BADGES.get()
+                    && egg.ivs().size() == 6 && egg.perfectIVs() >= EggDisplayConfig.MIN_PERFECT_IVS.get()
+                    && DexVisibility.canReveal(com.cobblemon.mod.common.client.CobblemonClient.INSTANCE.getClientPokedexData(), egg.species())) {
+                    long perfect = egg.perfectIVs();
+                    int ivColor = perfect == 6 ? 0xFFFFAA00 : perfect == 5 ? 0xFFFF55FF :
+                        perfect == 4 ? 0xFF55FFFF : 0xFF55FF55;
+                    graphics.pose().pushPose();
+                    graphics.pose().translate(x+1,y+1,210);
+                    graphics.pose().scale(0.7f,0.7f,1);
+                    graphics.drawString(Minecraft.getInstance().font,perfect+"V",0,0,ivColor,true);
+                    graphics.pose().popPose();
+                }
                 if (EggDisplayConfig.TIMERS.get() && egg.ticks() != null && egg.ticks() >= 0) {
                     long seconds = (egg.ticks().longValue()+19)/20;
                     String label = seconds >= 60 ? ((seconds+59)/60)+"m" : seconds+"s";
