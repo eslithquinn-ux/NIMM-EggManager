@@ -11,3 +11,9 @@ Java 21, Gradle 8.10.2, NeoForge 21.1.265, Minecraft 1.21.1. Place the supplied 
 No decryption, mutation, rerolling or physical stacking. Server authorization must be implemented before exposing egg attributes. Missing values remain unknown.
 
 See [development roadmap](docs/ROADMAP.md).
+
+## Operator diagnostic (pending compilation)
+Enable `allowInspection` in the generated server config `nimmerland_egg_manager-server.toml` (default false). Restart the server after editing. Hold an egg and run `/eggmanager inspect` as an operator (permission level 2). The command reads the held stack only and rejects encrypted eggs or an encryption-enabled Cobbreeding server. It does not modify incubation or Pokémon data.
+
+## CI
+The Build alpha workflow fetches exact public dependencies by SHA-512 from Modrinth and verifies the downloads before compiling. If the uploaded binaries are not indexed publicly, CI will fail rather than silently substitute another version. Successful builds publish a JAR artifact. No runtime tests have been completed.
