@@ -34,7 +34,7 @@ public final class EggSlotOverlay {
         GuiGraphics graphics = event.getGuiGraphics();
         int[] counts = new int[5];
         for (var slot : screen.getMenu().slots) {
-            if (!slot.isActive() || !slot.hasItem() || !EggStackSafety.isEgg(slot.getItem())) { cache.remove(slot.index); continue; }
+            if (!StorageSlotPolicy.includes(slot) || !EggStackSafety.isEgg(slot.getItem())) { cache.remove(slot.index); continue; }
             inspect(slot).ifPresent(egg -> {
                 counts[0] += slot.getItem().getCount();
                 switch (egg.kind()) {
@@ -51,6 +51,7 @@ public final class EggSlotOverlay {
                     default -> 0;
                 };
                 int x = slot.x, y = slot.y;
+                if (x < 0 || y < 0 || x >= screen.width || y >= screen.height) return;
                 if (color != 0 && EggDisplayConfig.BORDERS.get()) {
                     graphics.fill(x-1,y-1,x+17,y,color);
                     graphics.fill(x-1,y+16,x+17,y+17,color);
