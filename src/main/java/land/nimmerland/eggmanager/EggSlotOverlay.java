@@ -25,7 +25,10 @@ public final class EggSlotOverlay {
     }
     @SubscribeEvent
     public static void render(ContainerScreenEvent.Render.Foreground event) {
-        if (!EggDisplayConfig.SPEC.isLoaded() || !EggManager.inspectionAllowed() || Minecraft.getInstance().player == null) return;
+        if (!EggDisplayConfig.SPEC.isLoaded() || !EggManager.inspectionAllowed() || Minecraft.getInstance().player == null
+            || ludichat.cobbreeding.Cobbreeding.INSTANCE.getConfig().getEggEncryptionEnabled()) {
+            cache.clear(); lastScreen.clear(); return;
+        }
         AbstractContainerScreen<?> screen = event.getContainerScreen();
         if (lastScreen.get() != screen) {
             cache.clear();
@@ -51,7 +54,7 @@ public final class EggSlotOverlay {
                     default -> 0;
                 };
                 int x = slot.x, y = slot.y;
-                if (x < 0 || y < 0 || x >= screen.width || y >= screen.height) return;
+                if (!StorageSlotPolicy.visible(slot, screen.width, screen.height)) return;
                 if (color != 0 && EggDisplayConfig.BORDERS.get()) {
                     graphics.fill(x-1,y-1,x+17,y,color);
                     graphics.fill(x-1,y+16,x+17,y+17,color);
