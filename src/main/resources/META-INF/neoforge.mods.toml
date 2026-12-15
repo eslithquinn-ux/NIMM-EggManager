@@ -1,0 +1,32 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="nimmerland_egg_manager"
+version="0.1.0-alpha"
+displayName="Nimmerland Egg Manager"
+description="Read-only Pokémon egg inspection."
+[[dependencies.nimmerland_egg_manager]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.265,21.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.nimmerland_egg_manager]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"
+[[dependencies.nimmerland_egg_manager]]
+modId="cobblemon"
+type="required"
+versionRange="[1.8.4]"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.nimmerland_egg_manager]]
+modId="cobbreeding"
+type="required"
+versionRange="[2.4.1]"
+ordering="AFTER"
+side="BOTH"
