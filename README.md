@@ -20,3 +20,6 @@ The Build alpha workflow fetches exact public dependencies by SHA-512 from Modri
 
 ## Experimental client tooltips
 With the synchronized server inspection policy enabled, the client tooltip event adds available plaintext species, form, nature, ability, gender, classification and base-rate incubation duration. Install the mod on both client and server. This feature is pending compilation and multiplayer verification; it must not be used as an access-control boundary for plaintext already present on a client. No slot overlays, counters or sorting are implemented yet.
+
+## Experimental slot overlays
+Container foreground rendering adds gold (shiny), lavender (Astral), and crimson (Lucid) borders, plus compact base-rate incubation labels. No species names are rendered in slots. The synchronized inspection policy and encryption checks still apply. The overlay is read-only and currently targets standard AbstractContainerScreen slots; custom storage terminals and rendering coordinates require runtime validation. Personal Pokédex integration compiled successfully in build 11. The new overlay is pending compilation and runtime tests.
