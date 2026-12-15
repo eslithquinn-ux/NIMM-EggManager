@@ -71,7 +71,7 @@ public final class EggOrganizerAccess {
     public static void render(ScreenEvent.Render.Post event) {
         if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen) || active.get() != screen) return;
         var mc = Minecraft.getInstance();
-        if (!EggManager.inspectionAllowed() || mc.player == null) { active.clear(); return; }
+        if (!EggManager.inspectionAllowed() || mc.player == null || ludichat.cobbreeding.Cobbreeding.INSTANCE.getConfig().getEggEncryptionEnabled()) { active.clear(); cached = java.util.List.of(); refreshedAt = 0; return; }
         long now = System.nanoTime();
         if (refreshedAt == 0 || now - refreshedAt >= 250_000_000L) {
         var entries = new ArrayList<EggOrganization.Entry>();
@@ -116,7 +116,7 @@ public final class EggOrganizerAccess {
             };
             g.drawCenteredString(mc.font,group.key().species()+" | "+group.key().kind()+" | x"+group.count(),w/2,72+(i-page*rows)*13,color);
         }
-        g.drawCenteredString(mc.font,"Read-only | "+(page+1)+"/"+pages,w/2,h-18,0xFFAAAAAA);
+        g.drawCenteredString(mc.font,"Eggs: "+filtered.stream().mapToLong(EggOrganization.Entry::count).sum()+" | "+(page+1)+"/"+pages,w/2,h-18,0xFFAAAAAA);
         g.pose().popPose();
     }
 }
