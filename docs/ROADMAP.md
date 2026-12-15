@@ -18,3 +18,12 @@ Never decrypt or mutate eggs in the inspector. No physical stacking until indepe
 - Unknown eggs must share an unknown species sorting/filtering/grouping key; never expose raw species through search, group counts or network responses.
 - Apply the same rule to the operator inspection command by default.
 - Test two players with different registration states viewing the same egg.
+
+## Cross-mod inventory compatibility
+- Prefer vanilla ItemStack and menu contracts; do not require a specific sorting or stacking mod.
+- External sorting must preserve entire stacks and all components. Do not expose undiscovered species as public sort keys.
+- Never increase egg max stack size automatically. Component equality alone is not sufficient until Cobbreeding incubation and hatch behavior for multi-count stacks is verified.
+- Never merge differing components, timers, encrypted payloads or inherited properties; preserve opaque data without decrypting.
+- Virtual groups retain individual stack identities and are not physical stacks.
+- Test external sort, transfer, split, merge, hatch and reconnect with conservation of item count and full component data. Add optional adapters only where standard contracts are insufficient.
+- Prioritize Sophisticated Storage/Backpacks, Tom's Simple Storage and generic inventory sorters; unsupported mods must not be advertised as universally verified.
