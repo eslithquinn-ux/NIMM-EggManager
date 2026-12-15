@@ -39,10 +39,12 @@ public final class EggManager {
                     return 0;
                 }
                 var egg = snapshot.get();
-                source.sendSuccess(() -> Component.literal("Egg: " + egg.species() + " | form: " + egg.form()
+                boolean known = DexVisibility.canReveal(
+                    com.cobblemon.mod.common.Cobblemon.INSTANCE.getPlayerDataManager().getPokedexData(player), egg.species());
+                source.sendSuccess(() -> Component.literal("Egg: " + (known ? egg.species() : "???")
                     + " | classification: " + egg.kind() + " | remaining ticks: " + egg.ticks()
-                    + " | nature: " + egg.nature() + " | ability: " + egg.ability()
-                    + " | gender: " + egg.gender()), false);
+                    + (known ? " | form: " + egg.form() + " | nature: " + egg.nature()
+                    + " | ability: " + egg.ability() + " | gender: " + egg.gender() : "")), false);
                 return 1;
             })));
     }
