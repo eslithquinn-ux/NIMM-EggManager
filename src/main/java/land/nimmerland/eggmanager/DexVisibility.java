@@ -10,6 +10,7 @@ public final class DexVisibility {
     public static boolean canReveal(AbstractPokedexManager dex, String species) {
         if (dex == null || species == null || species.isBlank()) return false;
         try {
+            species = species.toLowerCase(java.util.Locale.ROOT);
             var id = ResourceLocation.tryParse(species.contains(":") ? species : "cobblemon:" + species);
             if (id == null) return false;
             var resolved = PokemonSpecies.getByIdentifier(id);
