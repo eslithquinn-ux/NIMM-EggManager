@@ -16,6 +16,8 @@ public final class EggOrganizerAccess {
     private static WeakReference<AbstractContainerScreen<?>> active = new WeakReference<>(null);
     private static EggOrganization.Sort sort = EggOrganization.Sort.SPECIES;
     private static int page;
+    private static long refreshedAt;
+    private static java.util.List<EggOrganization.Entry> cached = java.util.List.of();
     @SubscribeEvent
     public static void onKey(ScreenEvent.KeyPressed.Pre event) {
         if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen) || !EggManager.inspectionAllowed()) return;
@@ -23,6 +25,7 @@ public final class EggOrganizerAccess {
         if (key == GLFW.GLFW_KEY_O && (event.getModifiers() & GLFW.GLFW_MOD_ALT) != 0) {
             active = new WeakReference<>(active.get() == screen ? null : screen);
             page = 0;
+            cached = java.util.List.of(); refreshedAt = 0;
             event.setCanceled(true);
         } else if (active.get() == screen) {
             if (key == GLFW.GLFW_KEY_ESCAPE) active.clear();
@@ -31,7 +34,7 @@ public final class EggOrganizerAccess {
             else if (key == GLFW.GLFW_KEY_TAB) {
                 var values = EggOrganization.Sort.values();
                 sort = values[(sort.ordinal()+1)%values.length]; page=0;
-            } else return;
+            }
             event.setCanceled(true);
         }
     }
@@ -44,6 +47,8 @@ public final class EggOrganizerAccess {
         if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen) || active.get() != screen) return;
         var mc = Minecraft.getInstance();
         if (!EggManager.inspectionAllowed() || mc.player == null) { active.clear(); return; }
+        long now = System.nanoTime();
+        if (refreshedAt == 0 || now - refreshedAt >= 250_000_000L) {
         var entries = new ArrayList<EggOrganization.Entry>();
         for (var slot : screen.getMenu().slots) {
             if (!slot.isActive() || !slot.hasItem()) continue;
@@ -51,7 +56,10 @@ public final class EggOrganizerAccess {
                 EggOrganization.project(slot.index,slot.getItem().getCount(),egg,species ->
                     DexVisibility.canReveal(com.cobblemon.mod.common.client.CobblemonClient.INSTANCE.getClientPokedexData(),species))));
         }
-        var groups = EggOrganization.groups(EggOrganization.sorted(entries,sort));
+        cached = java.util.List.copyOf(entries);
+        refreshedAt = now;
+        }
+        var groups = EggOrganization.groups(EggOrganization.sorted(cached,sort));
         var g = event.getGuiGraphics();
         int w = screen.width, h = screen.height;
         int rows = Math.max(1,(h-80)/13);
