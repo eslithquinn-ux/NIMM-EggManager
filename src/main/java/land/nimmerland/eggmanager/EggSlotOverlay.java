@@ -13,26 +13,35 @@ public final class EggSlotOverlay {
     private EggSlotOverlay() {}
     @SubscribeEvent
     public static void render(ContainerScreenEvent.Render.Foreground event) {
-        if (!EggManager.inspectionAllowed() || Minecraft.getInstance().player == null) return;
+        if (!EggDisplayConfig.SPEC.isLoaded() || !EggManager.inspectionAllowed() || Minecraft.getInstance().player == null) return;
         AbstractContainerScreen<?> screen = event.getContainerScreen();
         GuiGraphics graphics = event.getGuiGraphics();
+        int[] counts = new int[5];
         for (var slot : screen.getMenu().slots) {
             if (!slot.isActive() || !slot.hasItem()) continue;
             EggReader.inspect(slot.getItem(), true).ifPresent(egg -> {
+                counts[0] += slot.getItem().getCount();
+                switch (egg.kind()) {
+                    case SHINY -> counts[1] += slot.getItem().getCount();
+                    case ASTRAL -> counts[2] += slot.getItem().getCount();
+                    case LUCID -> counts[3] += slot.getItem().getCount();
+                    case UNKNOWN -> counts[4] += slot.getItem().getCount();
+                    default -> {}
+                }
                 int color = switch (egg.kind()) {
-                    case SHINY -> 0xFFE5B83B;
-                    case ASTRAL -> 0xFFA78BFA;
-                    case LUCID -> 0xFFDC3545;
+                    case SHINY -> 0xFF000000 | EggDisplayConfig.SHINY_COLOR.get();
+                    case ASTRAL -> 0xFF000000 | EggDisplayConfig.ASTRAL_COLOR.get();
+                    case LUCID -> 0xFF000000 | EggDisplayConfig.LUCID_COLOR.get();
                     default -> 0;
                 };
                 int x = slot.x, y = slot.y;
-                if (color != 0) {
+                if (color != 0 && EggDisplayConfig.BORDERS.get()) {
                     graphics.fill(x-1,y-1,x+17,y,color);
                     graphics.fill(x-1,y+16,x+17,y+17,color);
                     graphics.fill(x-1,y,x,y+16,color);
                     graphics.fill(x+16,y,x+17,y+16,color);
                 }
-                if (egg.ticks() != null && egg.ticks() >= 0) {
+                if (EggDisplayConfig.TIMERS.get() && egg.ticks() != null && egg.ticks() >= 0) {
                     long seconds = (egg.ticks().longValue()+19)/20;
                     String label = seconds >= 60 ? ((seconds+59)/60)+"m" : seconds+"s";
                     var font = Minecraft.getInstance().font;
@@ -43,6 +52,10 @@ public final class EggSlotOverlay {
                     graphics.pose().popPose();
                 }
             });
+        }
+        if (EggDisplayConfig.COUNTERS.get() && counts[0] > 0) {
+            String label = "Eggs: " + counts[0] + " | S: " + counts[1] + " | A: " + counts[2] + " | L: " + counts[3] + " | ?: " + counts[4];
+            graphics.drawString(Minecraft.getInstance().font, label, 0, -11, 0xFFFFFFFF, true);
         }
     }
 }
