@@ -28,7 +28,7 @@ public final class EggOrganizerAccess {
     public static void onKey(ScreenEvent.KeyPressed.Pre event) {
         if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen) || !EggManager.inspectionAllowed()) return;
         int key = event.getKeyCode();
-        if (key == GLFW.GLFW_KEY_O && (event.getModifiers() & GLFW.GLFW_MOD_ALT) != 0) {
+        if (EggDisplayConfig.SPEC.isLoaded() && key == EggDisplayConfig.ORGANIZER_KEY.get() && (event.getModifiers() & 15) == EggDisplayConfig.ORGANIZER_MODIFIERS.get()) {
             active = new WeakReference<>(active.get() == screen ? null : screen);
             page = 0;
             cached = java.util.List.of(); refreshedAt = 0;
