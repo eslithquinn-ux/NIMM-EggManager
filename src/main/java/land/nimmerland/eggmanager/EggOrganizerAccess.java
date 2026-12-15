@@ -76,7 +76,7 @@ public final class EggOrganizerAccess {
         if (refreshedAt == 0 || now - refreshedAt >= 250_000_000L) {
         var entries = new ArrayList<EggOrganization.Entry>();
         for (var slot : screen.getMenu().slots) {
-            if (!slot.isActive() || !slot.hasItem()) continue;
+            if (!StorageSlotPolicy.includes(slot)) continue;
             EggReader.inspect(slot.getItem(), true).ifPresent(egg -> entries.add(
                 EggOrganization.project(slot.index,slot.getItem().getCount(),egg,species ->
                     DexVisibility.canReveal(com.cobblemon.mod.common.client.CobblemonClient.INSTANCE.getClientPokedexData(),species))));
