@@ -4,7 +4,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 public final class EggDisplayConfig {
     public static final ModConfigSpec SPEC;
-    public static final ModConfigSpec.BooleanValue BORDERS, TIMERS, COUNTERS, TOOLTIPS;
+    public static final ModConfigSpec.BooleanValue BORDERS, TIMERS, COUNTERS, TOOLTIPS, IVS;
     public static final ModConfigSpec.IntValue SHINY_COLOR, ASTRAL_COLOR, LUCID_COLOR;
     static {
         var b = new ModConfigSpec.Builder();
@@ -12,6 +12,7 @@ public final class EggDisplayConfig {
         TIMERS = b.define("showTimers", true);
         COUNTERS = b.define("showCounters", true);
         TOOLTIPS = b.define("showTooltips", true);
+        IVS = b.define("showIVs", true);
         SHINY_COLOR = b.defineInRange("shinyColor", 0xE5B83B, 0, 0xFFFFFF);
         ASTRAL_COLOR = b.defineInRange("astralColor", 0xA78BFA, 0, 0xFFFFFF);
         LUCID_COLOR = b.defineInRange("lucidColor", 0xDC3545, 0, 0xFFFFFF);
