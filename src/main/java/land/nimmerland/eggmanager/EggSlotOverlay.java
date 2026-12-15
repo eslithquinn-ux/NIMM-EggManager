@@ -11,15 +11,31 @@ import net.neoforged.neoforge.client.event.ContainerScreenEvent;
 @EventBusSubscriber(modid = EggManager.ID, value = Dist.CLIENT)
 public final class EggSlotOverlay {
     private EggSlotOverlay() {}
+    private record Cached(net.minecraft.world.item.ItemStack stack, java.util.Optional<EggReader.Snapshot> snapshot) {}
+    private static java.lang.ref.WeakReference<AbstractContainerScreen<?>> lastScreen = new java.lang.ref.WeakReference<>(null);
+    private static final java.util.Map<Integer,Cached> cache = new java.util.HashMap<>();
+    private static java.util.Optional<EggReader.Snapshot> inspect(net.minecraft.world.inventory.Slot slot) {
+        var stack = slot.getItem();
+        var previous = cache.get(slot.index);
+        if (previous != null && net.minecraft.world.item.ItemStack.isSameItemSameComponents(previous.stack(),stack))
+            return previous.snapshot();
+        var result = EggReader.inspect(stack,true);
+        cache.put(slot.index,new Cached(stack.copy(),result));
+        return result;
+    }
     @SubscribeEvent
     public static void render(ContainerScreenEvent.Render.Foreground event) {
         if (!EggDisplayConfig.SPEC.isLoaded() || !EggManager.inspectionAllowed() || Minecraft.getInstance().player == null) return;
         AbstractContainerScreen<?> screen = event.getContainerScreen();
+        if (lastScreen.get() != screen) {
+            cache.clear();
+            lastScreen = new java.lang.ref.WeakReference<>(screen);
+        }
         GuiGraphics graphics = event.getGuiGraphics();
         int[] counts = new int[5];
         for (var slot : screen.getMenu().slots) {
-            if (!slot.isActive() || !slot.hasItem()) continue;
-            EggReader.inspect(slot.getItem(), true).ifPresent(egg -> {
+            if (!slot.isActive() || !slot.hasItem() || !EggStackSafety.isEgg(slot.getItem())) { cache.remove(slot.index); continue; }
+            inspect(slot).ifPresent(egg -> {
                 counts[0] += slot.getItem().getCount();
                 switch (egg.kind()) {
                     case SHINY -> counts[1] += slot.getItem().getCount();
