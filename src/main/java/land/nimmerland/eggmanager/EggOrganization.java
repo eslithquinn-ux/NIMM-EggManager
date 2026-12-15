@@ -6,7 +6,7 @@ import java.util.function.Predicate;
 public final class EggOrganization {
     private EggOrganization() {}
     public enum Sort { SPECIES, CLASSIFICATION, TIMER, SLOT }
-    public record Entry(int slot, int count, String species, EggReader.Kind kind, Integer ticks) {}
+    public record Entry(int slot, int count, String species, EggReader.Kind kind, Integer ticks, Integer perfectIVs) {}
     public record GroupKey(String species, EggReader.Kind kind) {}
     public record Group(GroupKey key, List<Entry> entries, long count) {}
 
@@ -17,7 +17,7 @@ public final class EggOrganization {
         if (species != null && !species.isBlank()) {
             try { known = registered.test(species); } catch (RuntimeException ignored) {}
         }
-        return new Entry(slot, count, known ? species : "???", egg.kind(), egg.ticks());
+        return new Entry(slot, count, known ? species : "???", egg.kind(), egg.ticks(), known && egg.ivs().size() == 6 ? (int) egg.perfectIVs() : null);
     }
 
     public static List<Entry> sorted(Collection<Entry> entries, Sort sort) {
