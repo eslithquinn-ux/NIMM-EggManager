@@ -18,6 +18,9 @@ public final class EggOrganizerAccess {
     private static int page;
     private static String query = "";
     private static int rarity;
+    private static int minIV;
+    private static int timerFilter;
+    private static final int[] TIMER_LIMITS = {0, 1200, 6000, 12000};
     private static boolean searching;
     private static long refreshedAt;
     private static java.util.List<EggOrganization.Entry> cached = java.util.List.of();
@@ -29,7 +32,7 @@ public final class EggOrganizerAccess {
             active = new WeakReference<>(active.get() == screen ? null : screen);
             page = 0;
             cached = java.util.List.of(); refreshedAt = 0;
-            query = ""; rarity = 0; searching = false;
+            query = ""; rarity = 0; minIV = 0; timerFilter = 0; searching = false;
             event.setCanceled(true);
         } else if (active.get() == screen) {
             if (searching) {
@@ -40,6 +43,8 @@ public final class EggOrganizerAccess {
             if (key == GLFW.GLFW_KEY_ESCAPE) active.clear();
             else if (key == GLFW.GLFW_KEY_F) searching = true;
             else if (key == GLFW.GLFW_KEY_R) { rarity = (rarity+1) % (EggReader.Kind.values().length+1); page=0; }
+            else if (key == GLFW.GLFW_KEY_I) { minIV = minIV == 0 ? 3 : minIV == 6 ? 0 : minIV+1; page=0; }
+            else if (key == GLFW.GLFW_KEY_T) { timerFilter = (timerFilter+1)%TIMER_LIMITS.length; page=0; }
             else if (key == GLFW.GLFW_KEY_LEFT) page = Math.max(0,page-1);
             else if (key == GLFW.GLFW_KEY_RIGHT) page = Math.min(100000,page+1);
             else if (key == GLFW.GLFW_KEY_TAB) {
@@ -81,11 +86,13 @@ public final class EggOrganizerAccess {
         }
         String needle = query.toLowerCase(java.util.Locale.ROOT).strip();
         var filtered = cached.stream().filter(e -> e.species().toLowerCase(java.util.Locale.ROOT).contains(needle))
-            .filter(e -> rarity == 0 || e.kind() == EggReader.Kind.values()[rarity-1]).toList();
+            .filter(e -> rarity == 0 || e.kind() == EggReader.Kind.values()[rarity-1])
+            .filter(e -> minIV == 0 || (EggDisplayConfig.SPEC.isLoaded() && EggDisplayConfig.IVS.get() && e.perfectIVs() != null && e.perfectIVs() >= minIV))
+            .filter(e -> timerFilter == 0 || (e.ticks() != null && e.ticks() >= 0 && e.ticks() <= TIMER_LIMITS[timerFilter])).toList();
         var groups = EggOrganization.groups(EggOrganization.sorted(filtered,sort));
         var g = event.getGuiGraphics();
         int w = screen.width, h = screen.height;
-        int rows = Math.max(1,(h-100)/13);
+        int rows = Math.max(1,(h-118)/13);
         int pages = Math.max(1,(groups.size()+rows-1)/rows);
         page = Math.min(page,pages-1);
         g.pose().pushPose();
@@ -94,7 +101,8 @@ public final class EggOrganizerAccess {
         g.drawCenteredString(mc.font,"Egg Organizer | "+sort,w/2,12,0xFFFFFFFF);
         g.drawCenteredString(mc.font,"Tab: sort | F: search | R: rarity | Arrows: page",w/2,27,0xFFAAAAAA);
         g.drawCenteredString(mc.font,"Search: "+query+(searching?"_":"")+" | "+(rarity==0?"All":EggReader.Kind.values()[rarity-1].name()),w/2,42,0xFFFFFFFF);
-        if (groups.isEmpty()) g.drawCenteredString(mc.font,"No matching eggs",w/2,64,0xFFAAAAAA);
+        g.drawCenteredString(mc.font,"I: IV "+(minIV==0?"Any":minIV+"+")+" | T: Timer "+(timerFilter==0?"Any":TIMER_LIMITS[timerFilter]/1200+"m max"),w/2,55,0xFFAAAAAA);
+        if (groups.isEmpty()) g.drawCenteredString(mc.font,"No matching eggs",w/2,78,0xFFAAAAAA);
         for(int i=page*rows;i<Math.min(groups.size(),(page+1)*rows);i++) {
             var group = groups.get(i);
             int color = switch(group.key().kind()) {
@@ -103,7 +111,7 @@ public final class EggOrganizerAccess {
                 case LUCID -> 0xFFDC3545;
                 default -> 0xFFFFFFFF;
             };
-            g.drawCenteredString(mc.font,group.key().species()+" | "+group.key().kind()+" | x"+group.count(),w/2,58+(i-page*rows)*13,color);
+            g.drawCenteredString(mc.font,group.key().species()+" | "+group.key().kind()+" | x"+group.count(),w/2,72+(i-page*rows)*13,color);
         }
         g.drawCenteredString(mc.font,"Read-only | "+(page+1)+"/"+pages,w/2,h-18,0xFFAAAAAA);
         g.pose().popPose();
