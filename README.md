@@ -23,3 +23,6 @@ With the synchronized server inspection policy enabled, the client tooltip event
 
 ## Experimental slot overlays
 Container foreground rendering adds gold (shiny), lavender (Astral), and crimson (Lucid) borders, plus compact base-rate incubation labels. No species names are rendered in slots. The synchronized inspection policy and encryption checks still apply. The overlay is read-only and currently targets standard AbstractContainerScreen slots; custom storage terminals and rendering coordinates require runtime validation. Personal Pokédex integration compiled successfully in build 11. The new overlay is pending compilation and runtime tests.
+
+## Personal display configuration
+Edit `config/nimmerland_egg_manager-client.toml` to toggle `showBorders`, `showTimers`, `showCounters`, and `showTooltips`. Colors `shinyColor`, `astralColor`, and `lucidColor` are decimal RGB integers from 0 to 16777215. All features remain subject to server inspection policy. Counters sum inspectable stacks in active menu slots, including player slots; S, A, L and ? denote ordinary shiny, non-shiny Astral, Lucid and unknown classification respectively. They are not storage-network totals or Pokédex discovery counts. Build 13 verified the previous overlay compilation; this configuration and counter update requires compilation and runtime validation. No in-game settings menu yet.
