@@ -9,3 +9,11 @@ dependencies { compileOnly fileTree(dir: 'libs', include: ['*.jar']) }
 dependencies {
     compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.1.21'
 }
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation fileTree(dir: 'libs', include: ['*.jar'])
+    testImplementation 'org.jetbrains.kotlin:kotlin-stdlib:2.1.21'
+}
+test { useJUnitPlatform() }
