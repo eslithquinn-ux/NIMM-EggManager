@@ -22,11 +22,8 @@ public final class EggTooltips {
                 default -> ChatFormatting.GRAY;
             };
             lines.add(Component.literal("Egg Manager: " + egg.kind()).withStyle(color));
-            add(lines, "Species", egg.species());
-            add(lines, "Form", egg.form());
-            add(lines, "Nature", egg.nature());
-            add(lines, "Ability", egg.ability());
-            add(lines, "Gender", egg.gender());
+            // Fail closed until the viewer-specific Pokédex lookup is verified.
+            add(lines, "Species", "???");
             if (egg.ticks() != null && egg.ticks() >= 0) {
                 long seconds = (egg.ticks().longValue() + 19) / 20;
                 lines.add(Component.literal("Incubation: " + seconds / 60 + "m " + seconds % 60 + "s (base rate)").withStyle(ChatFormatting.GRAY));
