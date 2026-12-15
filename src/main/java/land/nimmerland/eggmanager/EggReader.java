@@ -1,24 +1,37 @@
 package land.nimmerland.eggmanager;
+
 import java.util.Optional;
+import com.cobblemon.mod.common.api.pokemon.PokemonProperties;
+import ludichat.cobbreeding.Cobbreeding;
 import ludichat.cobbreeding.PokemonEgg;
-import ludichat.cobbreeding.EggUtilities;
 import net.minecraft.world.item.ItemStack;
 
 public final class EggReader {
     private EggReader() {}
-    public record Snapshot(String species, String form, Boolean shiny, Integer ticks) {}
-    // Caller must obtain server authorization before exposing plaintext attributes.
+    public enum Kind { REGULAR, SHINY, ASTRAL, LUCID, UNKNOWN }
+    public record Snapshot(String species, String form, Boolean shiny, Integer ticks,
+                           String nature, String ability, String gender, Kind kind) {}
+    // Server-only entry point. Caller must verify menu access and server policy.
     public static Optional<Snapshot> inspect(ItemStack stack, boolean authorized) {
-        if (!authorized || !(stack.getItem() instanceof PokemonEgg)) return Optional.empty();
-        var components = PokemonEgg.Companion;
-        if (stack.has(components.getEGG_INFO()) || !stack.has(components.getPOKEMON_PROPERTIES())) return Optional.empty();
+        if (!authorized || stack.isEmpty() || !(stack.getItem() instanceof PokemonEgg)) return Optional.empty();
         try {
-            var properties = EggUtilities.extractProperties(stack);
-            if (properties == null) return Optional.empty();
-            return Optional.of(new Snapshot(properties.getSpecies(), properties.getForm(),
-                properties.getShiny(), stack.get(components.getTIMER())));
+            if (Cobbreeding.INSTANCE.getConfig().getEggEncryptionEnabled()) return Optional.empty();
+            var components = PokemonEgg.Companion;
+            if (stack.has(components.getEGG_INFO())) return Optional.empty();
+            String raw = stack.get(components.getPOKEMON_PROPERTIES());
+            if (raw == null || raw.isBlank() || raw.length() > 32768) return Optional.empty();
+            var p = PokemonProperties.Companion.parse(raw);
+            boolean astral = p.getAspects().contains("astral") ||
+                p.getCustomProperties().stream().anyMatch(prop -> "astral=true".equalsIgnoreCase(prop.asString()) || "astral".equalsIgnoreCase(prop.asString()));
+            return Optional.of(new Snapshot(p.getSpecies(), p.getForm(), p.getShiny(),
+                stack.get(components.getTIMER()), p.getNature(), p.getAbility(),
+                p.getGender() == null ? null : p.getGender().name(), classify(p.getShiny(), astral)));
         } catch (RuntimeException invalidData) {
             return Optional.empty();
         }
+    }
+    static Kind classify(Boolean shiny, boolean astral) {
+        if (shiny == null) return Kind.UNKNOWN;
+        return astral ? (shiny ? Kind.LUCID : Kind.ASTRAL) : (shiny ? Kind.SHINY : Kind.REGULAR);
     }
 }
