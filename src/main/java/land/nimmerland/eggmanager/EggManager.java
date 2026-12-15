@@ -24,6 +24,9 @@ public final class EggManager {
         container.registerConfig(ModConfig.Type.SERVER, SPEC);
         NeoForge.EVENT_BUS.addListener(EggManager::registerCommands);
     }
+    public static boolean inspectionAllowed() {
+        return SPEC.isLoaded() && ALLOW_INSPECTION.get();
+    }
     private static void registerCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("eggmanager")
             .requires(source -> source.hasPermission(2))
