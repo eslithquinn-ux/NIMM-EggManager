@@ -22,6 +22,7 @@ public final class EggManager {
     }
     public EggManager(ModContainer container) {
         container.registerConfig(ModConfig.Type.SERVER, SPEC);
+        container.registerConfig(ModConfig.Type.CLIENT, EggDisplayConfig.SPEC);
         NeoForge.EVENT_BUS.addListener(EggManager::registerCommands);
     }
     public static boolean inspectionAllowed() {
