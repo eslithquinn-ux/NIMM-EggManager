@@ -30,6 +30,14 @@ public final class EggTooltips {
                 add(lines, "Nature", egg.nature());
                 add(lines, "Ability", egg.ability());
                 add(lines, "Gender", egg.gender());
+                if (EggDisplayConfig.IVS.get() && !egg.ivs().isEmpty()) {
+                    long perfect = egg.perfectIVs();
+                    var quality = perfect == 6 ? ChatFormatting.GOLD : perfect == 5 ? ChatFormatting.LIGHT_PURPLE :
+                        perfect == 4 ? ChatFormatting.AQUA : perfect == 3 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
+                    lines.add(Component.literal("Perfect IVs: " + perfect + "/6" +
+                        (egg.ivs().size() < 6 ? " (partial data)" : "")).withStyle(quality));
+                    egg.ivs().forEach((stat,value) -> lines.add(Component.literal(stat + ": " + value + "/31").withStyle(ChatFormatting.GRAY)));
+                }
             }
             if (egg.ticks() != null && egg.ticks() >= 0) {
                 long seconds = (egg.ticks().longValue() + 19) / 20;
