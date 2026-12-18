@@ -1,6 +1,21 @@
-# Nimm Egg Manager 0.1.0-alpha
+<div align="center">
 
-Read-only egg inspection and virtual organization for in-game testing. Install the same JAR on the client and server with Java 21, Minecraft 1.21.1, NeoForge 21.1.265, Cobblemon 1.8.4, Cobbreeding 2.4.1 and their required dependencies. Cobbreeding requires Kotlin for Forge and Architectury, plus Cloth Config on the client.
+# Nimm Egg Manager
+
+Search, sort and group Cobbreeding eggs without moving the underlying stacks.
+
+`0.1.0-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265` · `Client + server`
+
+[**Installation**](#installation) · [**Inspection**](#inspection) · [**Controls**](#controls) · [**Build and verification**](#build-and-verification)
+
+</div>
+
+> [!NOTE]
+> **Inspection is off by default.** With inspection enabled, players need **OWNED** Pokédex progress to see species details. Other entries appear as `???`.
+
+## Installation
+
+Install the same test JAR on the client and server. Use Java 21, Cobblemon 1.8.4, Cobbreeding 2.4.1 and their required dependencies. Cobbreeding requires Kotlin for Forge and Architectury, plus Cloth Config on the client.
 
 ## Inspection
 
