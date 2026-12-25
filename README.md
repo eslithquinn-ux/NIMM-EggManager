@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="src/main/resources/nimmerland_egg_manager_icon.png" alt="Nimm Egg Manager icon" width="128">
+</p>
+
 # Nimm Egg Manager
 
 Stacks your Cobbreeding eggs and shows their rarity and timer at a glance.
