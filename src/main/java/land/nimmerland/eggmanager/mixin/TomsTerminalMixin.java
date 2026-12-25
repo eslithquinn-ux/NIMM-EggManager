@@ -21,9 +21,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets = "com.tom.storagemod.block.entity.StorageTerminalBlockEntity", remap = false)
 abstract class TomsTerminalMixin {
-    /** The bits of the setting that say how to sort. The one left out hides empty entries. */
-    @Unique private static final int NIMM$ORDER = 0x1FF;
-
     @Shadow private NetworkInventory itemCache;
     @Shadow private Map<StoredItemStack, TerminalItemStack> items;
     @Shadow private int sort;
@@ -32,7 +29,7 @@ abstract class TomsTerminalMixin {
     @Inject(require = 0, at = @At("HEAD"), cancellable = true,
         method = "pushStack(Lcom/tom/storagemod/inventory/StoredItemStack;)Lcom/tom/storagemod/inventory/StoredItemStack;")
     private void nimm$pileUp(StoredItemStack stack, CallbackInfoReturnable<StoredItemStack> cir) {
-        if (stack == null || !EggStacks.isEgg(stack.getStack()) || stack.getQuantity() != 1) return;
+        if ((Object) this instanceof TomsEggs.Moving || stack == null || !EggStacks.isEgg(stack.getStack()) || stack.getQuantity() != 1) return;
         var here = (BlockEntity) (Object) this;
         var left = nimm$eggs.push(itemCache.getAccess(here.getLevel(), here.getBlockPos()), items.keySet(),
             stack.getActualStack(), here.getLevel().getGameTime(),
@@ -42,10 +39,11 @@ abstract class TomsTerminalMixin {
 
     @Inject(require = 0, method = "setSorting", at = @At("HEAD"))
     private void nimm$sort(int order, CallbackInfo ci) {
-        if (((order ^ sort) & NIMM$ORDER) == 0) return;
+        if ((Object) this instanceof TomsEggs.Moving || !TomsEggs.sortsAnew(sort, order)) return;
         var here = (BlockEntity) (Object) this;
         if (here.getLevel() == null || here.getLevel().isClientSide) return;
-        nimm$eggs.sort(itemCache.getAccess(here.getLevel(), here.getBlockPos()), here.getLevel().getGameTime(),
+        var network = itemCache.getAccess(here.getLevel(), here.getBlockPos());
+        nimm$eggs.sort(network.getPlatformHandler(), network::pushStack, here.getLevel().getGameTime(),
             egg -> ((StorageTerminalBlockEntity) here).dropItem(egg));
     }
 }

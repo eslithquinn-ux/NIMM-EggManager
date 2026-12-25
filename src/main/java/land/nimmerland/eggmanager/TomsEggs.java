@@ -6,11 +6,20 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 
 /** Eggs in the network of a Tom's Simple Storage terminal. Only loaded if that mod is there. */
 public final class TomsEggs {
+    /** The hooks into the terminal block skip its version on a moving contraption, which has no network. */
+    public interface Moving {}
+
+    /** The bits of the terminal's setting that say how to sort. The one left out hides empty entries. */
+    private static final int ORDER = 0x1FF;
+
+    public static boolean sortsAnew(int before, int now) { return ((before ^ now) & ORDER) != 0; }
+
     /** Longest time one click on the sort button may spend on reading new eggs. The next click goes on. */
     private static final long READ_NANOS = 10_000_000;
 
@@ -57,12 +66,14 @@ public final class TomsEggs {
         return network.pushStack(both);
     }
 
-    /** For the sort button: one look at every slot, then only the slots with eggs to combine are touched. */
-    public void sort(IInventoryAccess network, long tick, Consumer<ItemStack> drop) {
+    /**
+     * For the sort button: one look at every slot, then only the slots with eggs to combine are touched.
+     * {@code push} puts an item anywhere into the storage and returns what is left.
+     */
+    public void sort(IItemHandler slots, UnaryOperator<ItemStack> push, long tick, Consumer<ItemStack> drop) {
         int limit = EggManager.maxEggs();
         if (limit < 2 || tick - sortedTick < 10 && tick >= sortedTick) return;
         sortedTick = tick;
-        IItemHandler slots = network.getPlatformHandler();
         var where = new ArrayList<Integer>();
         var eggs = new ArrayList<ItemStack>();
         for (int i = 0, n = slots.getSlots(); i < n; i++) {
@@ -82,7 +93,7 @@ public final class TomsEggs {
             var piles = EggStacks.compact(taken, limit, EggReader::serverKind);
             for (int i = 0; i < piles.size(); i++) {
                 var left = i < group.size() ? slots.insertItem(where.get(group.get(i)), piles.get(i), false) : piles.get(i);
-                if (!left.isEmpty()) left = network.pushStack(left);
+                if (!left.isEmpty()) left = push.apply(left);
                 if (!left.isEmpty()) drop.accept(left);
             }
         }

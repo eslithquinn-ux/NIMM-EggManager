@@ -4,7 +4,7 @@
 
 Stacks Cobbreeding eggs and shows their rarity and timer at a glance.
 
-`0.3.0-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265` · `Client + server`
+`0.3.1-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265` · `Client + server`
 
 [**Installation**](#installation) · [**Stacking**](#stacking) · [**What you see**](#what-you-see) · [**Settings**](#settings) · [**Build and tests**](#build-and-tests)
 
@@ -36,6 +36,8 @@ Eggs share a slot if they have the same **species and form** and the same **rari
 
 - All eggs of a stack count down together, exactly as if each had its own slot. As before, timers only run in a player's inventory. Eggs with the same timer hatch about one second apart.
 - Renamed eggs, "random" eggs and eggs the server can't read stay on their own.
+- Sophisticated Inventory Interactions adds its buttons to chests, barrels, shulker boxes and nearly every other storage window with at least 9 slots, so sorting works there too.
+- Create's Item Vault has no window of its own. Connect a Tom's terminal to it and sort there. This also works on moving contraptions (with Create Contraption Terminals).
 - To hoppers, pipes and other machines a stack is one item. They move it whole but don't combine eggs themselves. Dropping a stack drops all of it.
 - A stack can't be used in recipes, so sixteen eggs never end up in one cake. Single eggs still work.
 
@@ -70,4 +72,4 @@ The server reads encrypted eggs and sends the stats of an egg only to players wh
 
 Run `python3 scripts/fetch_dependencies.py` and `gradle clean build` on Java 21. The JAR is in `build/libs/`.
 
-Checked on 2026-12-25 with Cobblemon, Cobbreeding, the Sophisticated mods and Tom's Simple Storage, on a dedicated server and in a single-player client: random clicking, every button in the table, saving and hatching lost, duplicated or changed no egg, and stacked eggs hatched on the same tick as single ones. Not checked yet: the full modpack and several players at once. See the [test checklist](docs/ALPHA-TEST.md).
+Checked on 2026-12-25 with Cobblemon, Cobbreeding, the Sophisticated mods, Tom's Simple Storage and Create (Item Vault, standing and on a contraption), on a dedicated server and in a single-player client: random clicking, every button in the table, saving and hatching lost, duplicated or changed no egg, and stacked eggs hatched on the same tick as single ones. Not checked yet: the full modpack and several players at once. See the [test checklist](docs/ALPHA-TEST.md).
