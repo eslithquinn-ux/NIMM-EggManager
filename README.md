@@ -6,16 +6,20 @@ Stacks Cobbreeding eggs and shows their rarity and timer at a glance.
 
 `0.3.1-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265` · `Client + server`
 
-[**Installation**](#installation) · [**Stacking**](#stacking) · [**What you see**](#what-you-see) · [**Settings**](#settings) · [**Build and tests**](#build-and-tests)
+[**Download**](https://github.com/eslithquinn-ux/NIMM-EggManager/releases) · [**Installation**](#installation) · [**Stacking**](#stacking) · [**What you see**](#what-you-see) · [**Settings**](#settings) · [**Build and tests**](#build-and-tests)
+
+<img src="docs/images/egg-stack.png" alt="A stack of 16 Lucid Riolu eggs in a chest. Hovering lists every egg with its own timer, nature and IVs." width="560">
 
 </div>
 
 ## Installation
 
-Install the same JAR on the client and the server. You need Java 21, Cobblemon 1.8.4 and Cobbreeding 2.4.1 with their own dependencies (Kotlin for Forge, Architectury, and Cloth Config on the client). Cobbreeding's egg encryption can stay on.
+Download the JAR from the [releases](https://github.com/eslithquinn-ux/NIMM-EggManager/releases). Install the same JAR on the client and the server. You need Java 21, Cobblemon 1.8.4 and Cobbreeding 2.4.1 with their own dependencies (Kotlin for Forge, Architectury, and Cloth Config on the client). Cobbreeding's egg encryption can stay on.
 
 > [!WARNING]
 > Do not remove the mod while stacked eggs exist. Without it, only the first egg of each stack is left. Split the stacks first. Client and server need the same version.
+
+**Updating:** replace the old JAR on the server and in the client pack at the same time. Stacks made with 0.2.0 keep all their eggs. The Alt+O window of 0.1.0 is gone.
 
 ## Stacking
 
