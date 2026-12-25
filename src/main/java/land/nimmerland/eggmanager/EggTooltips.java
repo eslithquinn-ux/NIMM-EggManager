@@ -1,75 +1,132 @@
 package land.nimmerland.eggmanager;
 
+import com.cobblemon.mod.common.api.pokemon.PokemonSpecies;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import ludichat.cobbreeding.PokemonEgg;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 @EventBusSubscriber(modid = EggManager.ID, value = Dist.CLIENT)
 public final class EggTooltips {
     private EggTooltips() {}
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onTooltip(ItemTooltipEvent event) {
         var stack = event.getItemStack();
-        if (!EggStackSafety.isEgg(stack)) return;
+        // Search indexes build tooltips on other threads. They keep the original text.
+        if (!EggStacks.isEgg(stack) || !Minecraft.getInstance().isSameThread() || !EggDisplayConfig.SPEC.isLoaded()) return;
+        var name = stack.get(PokemonEgg.Companion.getNAME());
+        String species = name == null ? null : name.split(" ")[0];
+        boolean owned = ClientEggs.owns(species);
         var lines = event.getToolTip();
-        var mc = Minecraft.getInstance();
-        var egg = mc.isSameThread() && event.getEntity() != null && event.getEntity() == mc.player
-            ? ClientEggs.inspect(stack).orElse(null) : null;
-        // The native NAME, form and timer lines exist even on encrypted eggs.
-        // Never trust a custom name, lore or an advanced tooltip for a hidden egg.
-        if (egg == null || egg.hidden()) {
+        if (!owned) {
+            // The item name and Cobbreeding's lines give the species away.
             lines.clear();
             lines.add(Component.literal("Egg: ???"));
+            general(lines, stack);
+            lines.add(gray("Own this species to see more"));
             return;
         }
-        boolean details = EggDisplayConfig.TOOLTIPS.get();
-        if (!details && EggDisplayConfig.TIMERS.get()) return;
-        // Replace only Cobbreeding's own block, retaining unrelated mod lines.
-        var nativeLines = new ArrayList<Component>();
-        stack.getItem().appendHoverText(stack, event.getContext(), nativeLines, event.getFlags());
-        int first = Collections.indexOfSubList(lines, nativeLines);
-        if (first >= 0 && !nativeLines.isEmpty()) {
-            int end = first + nativeLines.size();
-            lines.subList(details ? first : end - 1, end).clear();
+        if (!EggDisplayConfig.TOOLTIPS.get()) return;
+        // Replace only Cobbreeding's own block, keeping the lines of other mods.
+        var original = new ArrayList<Component>();
+        stack.getItem().appendHoverText(stack, event.getContext(), original, event.getFlags());
+        int first = Collections.indexOfSubList(lines, original);
+        if (first >= 0 && !original.isEmpty()) lines.subList(first, first + original.size()).clear();
+        lines.add(species(species));
+        general(lines, stack);
+        var eggs = EggStacks.entries(stack);
+        if (eggs.size() == 1) single(lines, ClientEggs.details(eggs.getFirst(), true).orElse(null));
+        else for (int i = 0; i < eggs.size(); i++)
+            lines.add(row(i + 1, ClientEggs.details(eggs.get(i), true).orElse(null)));
+    }
+
+    private static Component species(String name) {
+        var species = PokemonSpecies.getByName(name.toLowerCase(Locale.ROOT));
+        return species == null ? Component.literal(name) : species.getTranslatedName();
+    }
+
+    private static void general(List<Component> lines, ItemStack stack) {
+        var kind = ClientEggs.kind(EggStacks.entry(stack));
+        if (kind != null) lines.add(gray("Rarity: ").append(Component.literal(label(kind))
+            .withStyle(Style.EMPTY.withColor(EggDisplayConfig.color(kind)))));
+        int eggs = EggStacks.eggs(stack);
+        if (eggs > 1) lines.add(gray("Eggs: " + eggs));
+        if (EggDisplayConfig.TIMERS.get()) {
+            long seconds = EggReader.seconds(EggStacks.timer(stack));
+            lines.add(gray("Hatches in: " + seconds / 60 + "m " + seconds % 60 + "s"));
         }
-        if (!details) return;
-        var color = switch (egg.kind()) {
-            case SHINY -> ChatFormatting.GOLD;
-            case ASTRAL -> ChatFormatting.LIGHT_PURPLE;
-            case LUCID -> ChatFormatting.RED;
-            default -> ChatFormatting.GRAY;
+    }
+
+    private static String label(EggReader.Kind kind) {
+        return switch (kind) {
+            case REGULAR -> "Regular";
+            case SHINY -> "Shiny";
+            case ASTRAL -> "Astral";
+            case LUCID -> "Lucid";
+            case UNKNOWN -> "Unknown";
         };
-        lines.add(Component.literal("Egg Manager: " + egg.kind()).withStyle(color));
-        add(lines, "Species", egg.species());
-        add(lines, "Form", egg.form());
-        add(lines, "Nature", egg.nature());
-        add(lines, "Ability", egg.ability());
-        add(lines, "Gender", egg.gender());
-        if (EggDisplayConfig.IVS.get() && !egg.ivs().isEmpty()) {
-            long perfect = egg.perfectIVs();
-            var quality = perfect == 6 ? ChatFormatting.GOLD : perfect == 5 ? ChatFormatting.LIGHT_PURPLE :
-                perfect == 4 ? ChatFormatting.AQUA : perfect == 3 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            lines.add(Component.literal("Perfect IVs: " + perfect + "/" + egg.ivs().size() +
-                (egg.ivs().size() < 6 ? " (partial data)" : "")).withStyle(quality));
-            for (var stat : com.cobblemon.mod.common.api.pokemon.stats.Stats.values()) {
-                var value = egg.ivs().get(stat.name());
-                if (value != null) add(lines, stat.name(), value + "/31");
-            }
-        }
-        if (EggDisplayConfig.TIMERS.get() && egg.ticks() != null) {
-            long seconds = EggReader.baseSeconds(egg.ticks());
-            add(lines, "Incubation", seconds / 60 + "m " + seconds % 60 + "s (base rate)");
-        }
     }
-    private static void add(java.util.List<Component> lines, String label, String value) {
-        if (value != null && !value.isBlank())
-            lines.add(Component.literal(label + ": " + value).withStyle(ChatFormatting.GRAY));
+
+    private static void single(List<Component> lines, EggReader.Snapshot egg) {
+        if (egg == null) return;
+        if (egg.form() != null) lines.add(gray("Form: " + pretty(egg.form())));
+        if (egg.nature() != null) lines.add(gray("Nature: ").append(name("nature", egg.nature())));
+        if (egg.ability() != null) lines.add(gray("Ability: ").append(name("ability", egg.ability())));
+        if (egg.gender() != null) lines.add(gray("Gender: ").append(name("gender", egg.gender())));
+        if (EggDisplayConfig.IVS.get() && !egg.ivs().isEmpty()) lines.add(gray("IVs: ").append(ivs(egg)));
     }
+
+    private static Component row(int number, EggReader.Snapshot egg) {
+        var row = gray(number + ". ");
+        if (egg == null) return row.append("...");
+        var parts = new ArrayList<Component>();
+        if (egg.gender() != null) parts.add(name("gender", egg.gender()));
+        if (egg.nature() != null) parts.add(name("nature", egg.nature()));
+        if (egg.ability() != null) parts.add(name("ability", egg.ability()));
+        for (int i = 0; i < parts.size(); i++) row.append(i == 0 ? "" : ", ").append(parts.get(i));
+        if (EggDisplayConfig.IVS.get() && !egg.ivs().isEmpty()) row.append("  ").append(ivs(egg));
+        return row;
+    }
+
+    /** HP/Atk/Def/SpA/SpD/Spe, the usual order. */
+    private static Component ivs(EggReader.Snapshot egg) {
+        var values = new ArrayList<String>();
+        for (var stat : EggReader.STATS) {
+            var value = egg.ivs().get(stat);
+            values.add(value == null ? "?" : value.toString());
+        }
+        return Component.literal(String.join("/", values)).withColor(quality(egg.perfectIVs()) & 0xFFFFFF);
+    }
+
+    static int quality(long perfect) {
+        return perfect == 6 ? 0xFFFFAA00 : perfect == 5 ? 0xFFFF55FF : perfect == 4 ? 0xFF55FFFF
+            : perfect == 3 ? 0xFF55FF55 : 0xFFAAAAAA;
+    }
+
+    /** Cobblemon's own name in the player's language. */
+    private static Component name(String type, String id) {
+        String path = id.substring(id.indexOf(':') + 1).toLowerCase(Locale.ROOT);
+        return Component.translatableWithFallback("cobblemon." + type + "." + path, pretty(id));
+    }
+
+    private static String pretty(String id) {
+        if (id == null || id.isBlank()) return null;
+        String text = id.substring(id.indexOf(':') + 1).toLowerCase(Locale.ROOT).replace('_', ' ');
+        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
+    private static MutableComponent gray(String text) { return Component.literal(text).withStyle(ChatFormatting.GRAY); }
 }

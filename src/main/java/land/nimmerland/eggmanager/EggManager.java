@@ -1,55 +1,55 @@
 package land.nimmerland.eggmanager;
 
-import net.neoforged.fml.common.Mod;
+import com.cobblemon.mod.common.Cobblemon;
+import java.util.function.Supplier;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.Registries;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.minecraft.commands.Commands;
-import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 @Mod(EggManager.ID)
 public final class EggManager {
     public static final String ID = "nimmerland_egg_manager";
+
+    private static final DeferredRegister.DataComponents COMPONENTS =
+        DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, ID);
+    public static final Supplier<DataComponentType<StackedEggs>> STACKED_EGGS =
+        COMPONENTS.registerComponentType("stacked_eggs", b -> b.persistent(StackedEggs.CODEC)
+            .networkSynchronized(StackedEggs.STREAM_CODEC).cacheEncoding());
+
+    // Server settings are sent to every client, so both sides agree on what fits.
     private static final ModConfigSpec SPEC;
-    private static final ModConfigSpec.BooleanValue ALLOW_INSPECTION;
+    private static final ModConfigSpec.IntValue MAX_EGGS, TOLERANCE;
     static {
-        var builder = new ModConfigSpec.Builder();
-        ALLOW_INSPECTION = builder.comment("Allow authorized plaintext egg inspection. Encrypted eggs are always rejected.")
-            .define("allowInspection", false);
-        SPEC = builder.build();
+        var b = new ModConfigSpec.Builder();
+        MAX_EGGS = b.comment("How many eggs fit in one stack. 1 turns stacking off; stacks that exist keep their eggs.")
+            .defineInRange("maxEggsPerStack", 16, 1, StackedEggs.HARD_LIMIT);
+        TOLERANCE = b.comment("Eggs stack if their timers are at most this many seconds apart. The longer timer counts.")
+            .defineInRange("timerToleranceSeconds", 60, 0, 3600);
+        SPEC = b.build();
     }
-    public EggManager(ModContainer container, net.neoforged.bus.api.IEventBus modBus) {
-        modBus.addListener(InspectionPolicy::register);
-        NeoForge.EVENT_BUS.addListener(InspectionPolicy::login);
-        NeoForge.EVENT_BUS.addListener(InspectionPolicy::tick);
+
+    public EggManager(ModContainer container, IEventBus modBus) {
+        COMPONENTS.register(modBus);
+        modBus.addListener(EggInfoRequest::register);
         container.registerConfig(ModConfig.Type.SERVER, SPEC);
         container.registerConfig(ModConfig.Type.CLIENT, EggDisplayConfig.SPEC);
-        NeoForge.EVENT_BUS.addListener(EggManager::registerCommands);
+        NeoForge.EVENT_BUS.addListener(EggClicks::onClick);
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> EggInfoRequest.forget(e.getEntity()));
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> EggReader.clear());
     }
-    public static boolean inspectionAllowed() {
-        return SPEC.isLoaded() && ALLOW_INSPECTION.get();
-    }
-    private static void registerCommands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("eggmanager")
-            .requires(source -> source.hasPermission(2))
-            .then(Commands.literal("inspect").executes(context -> {
-                var source = context.getSource();
-                var player = source.getPlayerOrException();
-                var snapshot = EggReader.inspect(player.getMainHandItem(), InspectionPolicy.serverAllows(),
-                    species -> DexVisibility.canReveal(
-                        com.cobblemon.mod.common.Cobblemon.INSTANCE.getPlayerDataManager().getPokedexData(player), species));
-                if (snapshot.isEmpty()) {
-                    source.sendFailure(Component.literal("No inspectable egg in main hand, or inspection is disabled."));
-                    return 0;
-                }
-                var egg = snapshot.get();
-                source.sendSuccess(() -> Component.literal(egg.hidden() ? "Egg: ???" : "Egg: " + egg.species()
-                    + " | classification: " + egg.kind() + " | remaining ticks: " + java.util.Objects.toString(egg.ticks(), "?")
-                    + " | form: " + java.util.Objects.toString(egg.form(), "?") + " | nature: " + java.util.Objects.toString(egg.nature(), "?")
-                    + " | ability: " + java.util.Objects.toString(egg.ability(), "?") + " | gender: " + java.util.Objects.toString(egg.gender(), "?")), false);
-                return 1;
-            })));
+
+    static int maxEggs() { return SPEC.isLoaded() ? MAX_EGGS.get() : 1; }
+    static int toleranceTicks() { return SPEC.isLoaded() ? TOLERANCE.get() * 20 : 0; }
+
+    static boolean knows(net.minecraft.server.level.ServerPlayer player, String species) {
+        return DexVisibility.canReveal(Cobblemon.INSTANCE.getPlayerDataManager().getPokedexData(player), species);
     }
 }

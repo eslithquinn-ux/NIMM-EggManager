@@ -3,9 +3,11 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="nimmerland_egg_manager"
-version="0.1.0-alpha"
+version="0.2.0-alpha"
 displayName="Nimmerland Egg Manager"
-description="Read-only Pokémon egg inspection."
+description="Stacks Cobbreeding eggs and shows their rarity and timer."
+[[mixins]]
+config="nimmerland_egg_manager.mixins.json"
 [[dependencies.nimmerland_egg_manager]]
 modId="neoforge"
 type="required"

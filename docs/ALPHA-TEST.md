@@ -1,18 +1,12 @@
-# First playable alpha
+# Test checklist
 
-Use a disposable copy of the server and client. Install matching mod jars on both sides. Enable allowInspection in the world server configuration only if desired. Keep Cobbreeding encryption enabled if inspection must remain unavailable.
+Use a copy of the server and client with the full modpack. Install the same JAR on both sides.
 
-## Acceptance checks
-- Launch dedicated server and client; join and reconnect.
-- Have two players with different Pokédex progress inspect the same egg. Check unseen, seen-only, owned and revoked states. Check the operator command, advanced tooltips, disabled tooltips, counters, badges, search, filters and both organizer views.
-- Revoke inspection or enable encryption while an old plaintext egg is visible. Verify immediate masking after policy sync, then reconnect and switch worlds. Check encrypted-only eggs and dual-component plaintext eggs separately.
-- Compare all six IVs with hatched results, including zero and partial data. Check timer changes, storage pauses and accelerated incubation separately.
-- Verify shiny, Astral and Lucid borders, timers and IV badges.
-- Open Alt+O; test F, G, R, I, T, Tab, arrows, mouse wheel and Escape. Check focused text boxes, carried stacks, filter slots, ghost slots and multiple GUI scales.
-- Check vanilla chests, Sophisticated Storage, Backpacks and Tom terminals, including scrolling and wireless access.
-- Compare actual egg counts and components before and after external sorting.
-- Do not enable physical egg merging until multi-count hatching is proven safe.
-- Test inspection denial and encryption, including reopening menus.
-- Check logs and frame times with large inventories.
-
-Compilation and unit tests do not establish runtime compatibility. Optional adapters may fail closed. Report logs, mod versions and reproduction steps before production deployment.
+- [ ] Server and client start, and players can join and reconnect.
+- [ ] Eggs from a pasture stack when taken. Eggs of another species, rarity or timer don't.
+- [ ] Click, right-click, shift-click and sort in a chest, a backpack, Sophisticated Storage and a Tom's terminal. Count the eggs before and after.
+- [ ] Put a stack in a chest, restart the server and check that all eggs are still there.
+- [ ] Hatch a stack with a full party and compare the IVs with the tooltip.
+- [ ] Two players with different Pokédex progress look at the same egg. Only the one who owns the species sees its stats.
+- [ ] Trade or throw a stack to another player.
+- [ ] Take a Spark profile with many eggs in inventories and compare it with one from before.
