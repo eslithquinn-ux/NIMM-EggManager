@@ -1,12 +1,16 @@
 package land.nimmerland.eggmanager;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import ludichat.cobbreeding.PokemonEgg;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -41,25 +45,41 @@ public final class EggStacks {
             Optional.ofNullable(egg.get(c.getPOKEMON_PROPERTIES())));
     }
 
+    /** An egg and the ticks it still needs. */
+    record Timed(StackedEggs.Entry egg, int timer) {}
+
     /** All eggs of the pile, the next one to hatch first. */
-    static List<StackedEggs.Entry> entries(ItemStack egg) {
+    static List<Timed> timed(ItemStack egg) {
         var under = under(egg).eggs();
-        var all = new ArrayList<StackedEggs.Entry>(under.size() + 1);
-        all.add(entry(egg));
-        all.addAll(under);
+        int first = timer(egg);
+        var all = new ArrayList<Timed>(under.size() + 1);
+        all.add(new Timed(entry(egg), first));
+        for (var next : under) all.add(new Timed(next.egg(), first + next.later()));
         return all;
     }
 
-    private static ItemStack with(ItemStack like, List<StackedEggs.Entry> eggs, Integer timer) {
+    static List<StackedEggs.Entry> entries(ItemStack egg) { return timed(egg).stream().map(Timed::egg).toList(); }
+
+    /** One item holding these eggs. The one with the lowest timer comes up. */
+    private static ItemStack with(ItemStack like, List<Timed> eggs) {
         if (eggs.isEmpty()) return ItemStack.EMPTY;
-        var c = PokemonEgg.Companion;
+        var sorted = new ArrayList<>(eggs);
+        sorted.sort(Comparator.comparingInt(Timed::timer));
+        var first = sorted.getFirst();
+        var under = new ArrayList<StackedEggs.Under>(sorted.size() - 1);
+        for (var egg : sorted.subList(1, sorted.size()))
+            under.add(new StackedEggs.Under(egg.egg(), egg.timer() - first.timer()));
         var result = like.copyWithCount(1);
-        set(result, c.getEGG_INFO(), eggs.getFirst().info().orElse(null));
-        set(result, c.getPOKEMON_PROPERTIES(), eggs.getFirst().properties().orElse(null));
-        set(result, EggManager.STACKED_EGGS.get(),
-            eggs.size() == 1 ? null : new StackedEggs(eggs.subList(1, eggs.size())));
-        if (timer != null) result.set(c.getTIMER(), timer);
+        show(result, first.egg(), first.timer(), under);
         return result;
+    }
+
+    private static void show(ItemStack stack, StackedEggs.Entry first, int timer, List<StackedEggs.Under> under) {
+        var c = PokemonEgg.Companion;
+        set(stack, c.getEGG_INFO(), first.info().orElse(null));
+        set(stack, c.getPOKEMON_PROPERTIES(), first.properties().orElse(null));
+        set(stack, EggManager.STACKED_EGGS.get(), under.isEmpty() ? null : new StackedEggs(under));
+        stack.set(c.getTIMER(), timer);
     }
 
     private static <T> void set(ItemStack stack, DataComponentType<T> type, T value) {
@@ -71,18 +91,22 @@ public final class EggStacks {
         return egg.getOrDefault(PokemonEgg.Companion.getTIMER(), PokemonEgg.DEFAULT_TIMER);
     }
 
-    /** Same species, form, rarity and (nearly) the same timer. Unreadable or altered eggs never match. */
-    static boolean sameKind(ItemStack a, ItemStack b, int toleranceTicks,
-                            Function<StackedEggs.Entry, EggReader.Kind> kinds) {
-        if (a == b || !isEgg(a) || !isEgg(b) || a.getItem() != b.getItem()) return false;
+    /** What can be compared without reading the egg. Null if it has to stay alone. */
+    private record Outside(Item item, String name, Object version) {}
+
+    private static Outside outside(ItemStack egg) {
         // Storage upgrades can hold several identical eggs in a slot. Those are already stacked.
-        if (a.getCount() != 1 || b.getCount() != 1) return false;
+        if (!isEgg(egg) || egg.getCount() != 1) return null;
         var c = PokemonEgg.Companion;
-        String name = a.get(c.getNAME());
-        if (name == null || !name.equals(b.get(c.getNAME()))) return false;
-        if (!java.util.Objects.equals(a.get(c.getVERSION()), b.get(c.getVERSION()))) return false;
-        if (Math.abs((long) timer(a) - timer(b)) > toleranceTicks) return false;
-        if (!onlyEggData(a) || !onlyEggData(b)) return false;
+        String name = egg.get(c.getNAME());
+        return name == null || !onlyEggData(egg) ? null : new Outside(egg.getItem(), name, egg.get(c.getVERSION()));
+    }
+
+    /** Same species, form and rarity. Unreadable or altered eggs never match. */
+    static boolean sameKind(ItemStack a, ItemStack b, Function<StackedEggs.Entry, EggReader.Kind> kinds) {
+        if (a == b) return false;
+        var outside = outside(a);
+        if (outside == null || !outside.equals(outside(b))) return false;
         var kind = kinds.apply(entry(a));
         return kind != null && kind == kinds.apply(entry(b));
     }
@@ -97,26 +121,22 @@ public final class EggStacks {
         return true;
     }
 
-    /**
-     * Moves up to {@code amount} eggs onto the pile. The caller has checked {@link #sameKind}.
-     * The longer timer counts, so stacking never speeds up hatching.
-     */
+    /** Moves up to {@code amount} eggs onto the pile. The caller has checked {@link #sameKind}. */
     static Merge merge(ItemStack pile, ItemStack from, int amount, int limit) {
-        var target = entries(pile);
-        var source = entries(from);
+        var target = timed(pile);
+        var source = timed(from);
         int moved = Math.min(Math.min(amount, source.size()), limit - target.size());
         if (moved <= 0) return null;
         // Take from the end, so the next egg to hatch stays the same on the pile left behind.
         int keep = source.size() - moved;
         target.addAll(source.subList(keep, source.size()));
-        return new Merge(with(pile, target, Math.max(timer(pile), timer(from))),
-            with(from, source.subList(0, keep), null));
+        return new Merge(with(pile, target), with(from, source.subList(0, keep)));
     }
 
     static Split split(ItemStack pile, int amount) {
-        var eggs = entries(pile);
+        var eggs = timed(pile);
         int keep = eggs.size() - Math.max(0, Math.min(amount, eggs.size()));
-        return new Split(with(pile, eggs.subList(0, keep), null), with(pile, eggs.subList(keep, eggs.size()), null));
+        return new Split(with(pile, eggs.subList(0, keep)), with(pile, eggs.subList(keep, eggs.size())));
     }
 
     /** The first egg is gone (hatched). Brings up the next one in place; false if there is none. */
@@ -124,33 +144,61 @@ public final class EggStacks {
         if (pile.getCount() != 1) return false;
         var under = under(pile).eggs();
         if (under.isEmpty()) return false;
-        var c = PokemonEgg.Companion;
-        set(pile, c.getEGG_INFO(), under.getFirst().info().orElse(null));
-        set(pile, c.getPOKEMON_PROPERTIES(), under.getFirst().properties().orElse(null));
-        set(pile, EggManager.STACKED_EGGS.get(),
-            under.size() == 1 ? null : new StackedEggs(under.subList(1, under.size())));
+        var first = under.getFirst();
+        var rest = new ArrayList<StackedEggs.Under>(under.size() - 1);
+        for (var egg : under.subList(1, under.size()))
+            rest.add(new StackedEggs.Under(egg.egg(), egg.later() - first.later()));
+        show(pile, first.egg(), timer(pile) + first.later(), rest);
         return true;
     }
 
-    /** Piles up everything that belongs together. Returns a new list that is never longer. */
-    static List<ItemStack> compact(List<ItemStack> stacks, int toleranceTicks, int limit,
-                                   Function<StackedEggs.Entry, EggReader.Kind> kinds) {
-        var result = new ArrayList<ItemStack>(stacks.size());
-        for (var stack : stacks) {
-            var left = stack;
-            if (isEgg(stack) && stack.getCount() == 1) {
-                for (int i = 0; i < result.size() && !left.isEmpty(); i++) {
-                    var pile = result.get(i);
-                    if (pile.getItem() != left.getItem() || eggs(pile) >= limit
-                        || !sameKind(pile, left, toleranceTicks, kinds)) continue;
-                    var merge = merge(pile, left, Integer.MAX_VALUE, limit);
-                    if (merge == null) continue;
-                    result.set(i, merge.pile());
-                    left = merge.rest();
-                }
-            }
-            if (!left.isEmpty()) result.add(left);
+    /**
+     * Finds the stacks that belong together, as lists of positions with at least two each. Eggs that no
+     * other egg could match are not read. After the deadline (System.nanoTime) the rest is left out.
+     */
+    static List<List<Integer>> groups(List<ItemStack> stacks, Function<StackedEggs.Entry, EggReader.Kind> kinds,
+                                      long deadline) {
+        var byOutside = new LinkedHashMap<Outside, List<Integer>>();
+        for (int i = 0; i < stacks.size(); i++) {
+            var outside = outside(stacks.get(i));
+            if (outside != null) byOutside.computeIfAbsent(outside, k -> new ArrayList<>()).add(i);
         }
+        var groups = new ArrayList<List<Integer>>();
+        for (var similar : byOutside.values()) {
+            if (similar.size() < 2) continue;
+            var byKind = new EnumMap<EggReader.Kind, List<Integer>>(EggReader.Kind.class);
+            for (int i : similar) {
+                if (System.nanoTime() - deadline > 0) break;
+                var kind = kinds.apply(entry(stacks.get(i)));
+                if (kind != null) byKind.computeIfAbsent(kind, k -> new ArrayList<>()).add(i);
+            }
+            for (var group : byKind.values()) if (group.size() > 1) groups.add(group);
+        }
+        return groups;
+    }
+
+    /** Puts eggs of one kind on as few piles as possible, lowest timers first. */
+    static List<ItemStack> pileUp(List<ItemStack> sameKind, int limit) {
+        var eggs = new ArrayList<Timed>();
+        for (var stack : sameKind) eggs.addAll(timed(stack));
+        // Nothing to win, or the limit was lowered and bigger piles exist. Leave them as they are.
+        if ((eggs.size() + limit - 1) / limit >= sameKind.size()) return sameKind;
+        eggs.sort(Comparator.comparingInt(Timed::timer));
+        var piles = new ArrayList<ItemStack>();
+        for (int i = 0; i < eggs.size(); i += limit)
+            piles.add(with(sameKind.getFirst(), eggs.subList(i, Math.min(i + limit, eggs.size()))));
+        return piles;
+    }
+
+    /** Piles up everything that belongs together. Returns a new list that is never longer. */
+    static List<ItemStack> compact(List<ItemStack> stacks, int limit, Function<StackedEggs.Entry, EggReader.Kind> kinds) {
+        var result = new ArrayList<>(stacks);
+        for (var group : groups(stacks, kinds, System.nanoTime() + Long.MAX_VALUE / 2)) {
+            var piles = pileUp(group.stream().map(stacks::get).toList(), limit);
+            for (int i = 0; i < group.size(); i++)
+                result.set(group.get(i), i < piles.size() ? piles.get(i) : ItemStack.EMPTY);
+        }
+        result.removeIf(ItemStack::isEmpty);
         return result;
     }
 }

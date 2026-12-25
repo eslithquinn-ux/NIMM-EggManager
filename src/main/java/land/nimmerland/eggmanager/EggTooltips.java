@@ -47,10 +47,10 @@ public final class EggTooltips {
         if (first >= 0 && !original.isEmpty()) lines.subList(first, first + original.size()).clear();
         lines.add(species(species));
         general(lines, stack);
-        var eggs = EggStacks.entries(stack);
-        if (eggs.size() == 1) single(lines, ClientEggs.details(eggs.getFirst(), true).orElse(null));
+        var eggs = EggStacks.timed(stack);
+        if (eggs.size() == 1) single(lines, ClientEggs.details(eggs.getFirst().egg(), true).orElse(null));
         else for (int i = 0; i < eggs.size(); i++)
-            lines.add(row(i + 1, ClientEggs.details(eggs.get(i), true).orElse(null)));
+            lines.add(row(i + 1, eggs.get(i).timer(), ClientEggs.details(eggs.get(i).egg(), true).orElse(null)));
     }
 
     private static Component species(String name) {
@@ -65,9 +65,14 @@ public final class EggTooltips {
         int eggs = EggStacks.eggs(stack);
         if (eggs > 1) lines.add(gray("Eggs: " + eggs));
         if (EggDisplayConfig.TIMERS.get()) {
-            long seconds = EggReader.seconds(EggStacks.timer(stack));
-            lines.add(gray("Hatches in: " + seconds / 60 + "m " + seconds % 60 + "s"));
+            String time = time(EggStacks.timer(stack));
+            lines.add(gray((eggs > 1 ? "Next one hatches in: " : "Hatches in: ") + time));
         }
+    }
+
+    private static String time(int ticks) {
+        long seconds = EggReader.seconds(ticks);
+        return seconds / 60 + "m " + seconds % 60 + "s";
     }
 
     private static String label(EggReader.Kind kind) {
@@ -89,11 +94,14 @@ public final class EggTooltips {
         if (EggDisplayConfig.IVS.get() && !egg.ivs().isEmpty()) lines.add(gray("IVs: ").append(ivs(egg)));
     }
 
-    private static Component row(int number, EggReader.Snapshot egg) {
+    private static Component row(int number, int timer, EggReader.Snapshot egg) {
         var row = gray(number + ". ");
+        if (EggDisplayConfig.TIMERS.get()) row.append(Component.literal(EggDecorator.time(timer) + " ").withStyle(ChatFormatting.WHITE));
         if (egg == null) return row.append("...");
         var parts = new ArrayList<Component>();
-        if (egg.gender() != null) parts.add(name("gender", egg.gender()));
+        // Short, so a full stack fits on the screen with one line per egg.
+        if ("MALE".equals(egg.gender())) row.append("\u2642 ");
+        else if ("FEMALE".equals(egg.gender())) row.append("\u2640 ");
         if (egg.nature() != null) parts.add(name("nature", egg.nature()));
         if (egg.ability() != null) parts.add(name("ability", egg.ability()));
         for (int i = 0; i < parts.size(); i++) row.append(i == 0 ? "" : ", ").append(parts.get(i));

@@ -38,7 +38,7 @@ final class EggClicks {
             return true;
         }
         if (!slot.allowModification(player) || !slot.mayPlace(cursor)
-            || !EggStacks.sameKind(there, cursor, EggManager.toleranceTicks(), EggTransfers.kinds())) return false;
+            || !EggStacks.sameKind(there, cursor, EggTransfers.kinds())) return false;
         var merge = EggStacks.merge(there, cursor, right ? 1 : Integer.MAX_VALUE, EggManager.maxEggs());
         if (merge == null) return false;
         slot.set(merge.pile());

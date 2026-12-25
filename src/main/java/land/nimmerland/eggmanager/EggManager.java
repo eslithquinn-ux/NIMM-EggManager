@@ -26,13 +26,11 @@ public final class EggManager {
 
     // Server settings are sent to every client, so both sides agree on what fits.
     private static final ModConfigSpec SPEC;
-    private static final ModConfigSpec.IntValue MAX_EGGS, TOLERANCE;
+    private static final ModConfigSpec.IntValue MAX_EGGS;
     static {
         var b = new ModConfigSpec.Builder();
         MAX_EGGS = b.comment("How many eggs fit in one stack. 1 turns stacking off; stacks that exist keep their eggs.")
             .defineInRange("maxEggsPerStack", 16, 1, StackedEggs.HARD_LIMIT);
-        TOLERANCE = b.comment("Eggs stack if their timers are at most this many seconds apart. The longer timer counts.")
-            .defineInRange("timerToleranceSeconds", 60, 0, 3600);
         SPEC = b.build();
     }
 
@@ -47,7 +45,6 @@ public final class EggManager {
     }
 
     static int maxEggs() { return SPEC.isLoaded() ? MAX_EGGS.get() : 1; }
-    static int toleranceTicks() { return SPEC.isLoaded() ? TOLERANCE.get() * 20 : 0; }
 
     static boolean knows(net.minecraft.server.level.ServerPlayer player, String species) {
         return DexVisibility.canReveal(Cobblemon.INSTANCE.getPlayerDataManager().getPokedexData(player), species);

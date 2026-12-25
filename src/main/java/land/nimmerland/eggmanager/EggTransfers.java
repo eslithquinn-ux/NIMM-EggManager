@@ -7,6 +7,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.util.thread.EffectiveSide;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
 
 /** Entry points for the mixins: whole eggs or piles that are being moved look for a pile first. */
 public final class EggTransfers {
@@ -17,11 +18,12 @@ public final class EggTransfers {
         return EffectiveSide.get().isClient() ? ClientEggs::kind : EggReader::serverKind;
     }
 
-    private static ItemStack joined(ItemStack pile, ItemStack moving) {
+    /** Both on one pile, or null if they don't belong together or don't fit completely. */
+    static ItemStack joined(ItemStack pile, ItemStack moving) {
         int limit = EggManager.maxEggs();
         // All or nothing: a caller must never have to deal with a half moved item.
         if (!EggStacks.isEgg(pile) || EggStacks.eggs(pile) + EggStacks.eggs(moving) > limit
-            || !EggStacks.sameKind(pile, moving, EggManager.toleranceTicks(), kinds())) return null;
+            || !EggStacks.sameKind(pile, moving, kinds())) return null;
         var merge = EggStacks.merge(pile, moving, Integer.MAX_VALUE, limit);
         return merge != null && merge.rest().isEmpty() ? merge.pile() : null;
     }
@@ -43,12 +45,30 @@ public final class EggTransfers {
 
     /** Picked up, or handed out by a pasture or a command. */
     public static boolean intoInventory(Inventory inventory, ItemStack moving) {
+        if (!joinInventory(inventory, moving, 0)) return false;
+        moving.setCount(0);
+        return true;
+    }
+
+    /** Like {@link #intoInventory}, but the caller removes the source. */
+    public static boolean joinInventory(Inventory inventory, ItemStack moving, int start) {
         if (!EggStacks.isEgg(moving) || moving.getCount() != 1 || inventory.player.level().isClientSide) return false;
-        for (int i = 0; i < inventory.items.size(); i++) {
+        for (int i = start; i < inventory.items.size(); i++) {
             var pile = joined(inventory.items.get(i), moving);
             if (pile == null) continue;
             inventory.setItem(i, pile);
-            moving.setCount(0);
+            return true;
+        }
+        return false;
+    }
+
+    /** For mods that move items between storages. The caller removes the source. */
+    public static boolean intoHandler(IItemHandlerModifiable handler, ItemStack moving, boolean simulate) {
+        if (!EggStacks.isEgg(moving) || moving.getCount() != 1) return false;
+        for (int i = 0; i < handler.getSlots(); i++) {
+            var pile = joined(handler.getStackInSlot(i), moving);
+            if (pile == null || !handler.isItemValid(i, pile)) continue;
+            if (!simulate) handler.setStackInSlot(i, pile);
             return true;
         }
         return false;
@@ -59,6 +79,6 @@ public final class EggTransfers {
         int limit = EggManager.maxEggs(), eggs = 0;
         for (var stack : stacks) if (EggStacks.isEgg(stack)) eggs++;
         if (limit < 2 || eggs < 2) return stacks;
-        return EggStacks.compact(stacks, EggManager.toleranceTicks(), limit, kinds());
+        return EggStacks.compact(stacks, limit, kinds());
     }
 }

@@ -73,7 +73,7 @@ record EggInfoRequest(List<String> eggs) implements CustomPacketPayload {
     @Override public Type<EggInfoRequest> type() { return TYPE; }
 
     static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("2")
+        event.registrar("3")
             .playToServer(TYPE, CODEC, EggInfoRequest::answer)
             .playToClient(Reply.TYPE, Reply.CODEC, (reply, context) -> ClientEggs.receive(reply));
     }
