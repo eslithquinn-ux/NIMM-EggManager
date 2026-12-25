@@ -1,80 +1,85 @@
 package land.nimmerland.eggmanager;
 
-import java.util.*;
-import java.util.function.Predicate;
-import java.util.regex.Pattern;
 import com.cobblemon.mod.common.api.pokemon.PokemonProperties;
 import com.cobblemon.mod.common.api.pokemon.stats.Stats;
-import ludichat.cobbreeding.PokemonEgg;
-import net.minecraft.world.item.ItemStack;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import ludichat.cobbreeding.EggUtilities;
 
+/** Reads what Cobbreeding stored in an egg. Decrypting works on the server only, which has the key. */
 public final class EggReader {
     private EggReader() {}
+
     public enum Kind { REGULAR, SHINY, ASTRAL, LUCID, UNKNOWN }
-    private static final Snapshot HIDDEN = new Snapshot("???", null, null, null, null, null, null, Kind.UNKNOWN, Map.of());
-    public record Snapshot(String species, String form, Boolean shiny, Integer ticks,
-                           String nature, String ability, String gender, Kind kind, Map<String,Integer> ivs) {
+
+    /** Everything about one egg. IVs only hold values that are really stored. */
+    public record Snapshot(String species, String form, String nature, String ability, String gender,
+                           Kind kind, Map<String, Integer> ivs) {
         public Snapshot { ivs = Map.copyOf(ivs); }
         public long perfectIVs() { return ivs.values().stream().filter(v -> v == 31).count(); }
-        boolean hidden() { return "???".equals(species); }
+    }
 
-        Snapshot forViewer(Predicate<String> registered) {
-            if (species == null || species.isBlank() || hidden()) return HIDDEN;
-            try {
-                return registered.test(species) ? this : HIDDEN;
-            } catch (RuntimeException unavailable) {
-                return HIDDEN;
-            }
+    static final java.util.List<String> STATS =
+        java.util.List.of("HP", "ATTACK", "DEFENCE", "SPECIAL_ATTACK", "SPECIAL_DEFENCE", "SPEED");
+    static final int MAX_LENGTH = 8192;
+    private static final int CACHE_SIZE = 4096;
+
+    // Server thread only. An egg's stored text never changes, so a result stays valid. Saves reading
+    // the key file and decrypting again on every click.
+    private static final Map<StackedEggs.Entry, Optional<Snapshot>> SERVER = new LinkedHashMap<>(256, .75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<StackedEggs.Entry, Optional<Snapshot>> eldest) {
+            return size() > CACHE_SIZE;
         }
+    };
 
-        Snapshot withTimer(Integer timer) {
-            if (hidden() || timer == null || timer < 0) timer = null;
-            return Objects.equals(ticks, timer) ? this :
-                new Snapshot(species, form, shiny, timer, nature, ability, gender, kind, ivs);
+    static Optional<Snapshot> server(StackedEggs.Entry egg) {
+        var cached = SERVER.get(egg);
+        if (cached == null) {
+            cached = read(egg);
+            SERVER.put(egg, cached);
         }
+        return cached;
     }
 
-    // One screen, client thread only. No stack, encrypted data, timer or dex decision is cached.
-    static final class Cache {
-        private final Map<String, Optional<Snapshot>> parsed = new LinkedHashMap<>(128, .75f, true) {
-            @Override protected boolean removeEldestEntry(Map.Entry<String, Optional<Snapshot>> eldest) {
-                return size() > 512;
-            }
-        };
-        boolean isEmpty() { return parsed.isEmpty(); }
-        void clear() { parsed.clear(); }
-    }
+    static Kind serverKind(StackedEggs.Entry egg) { return server(egg).map(Snapshot::kind).orElse(null); }
 
-    static Optional<Snapshot> inspect(ItemStack stack, boolean authorized, Predicate<String> registered) {
-        return inspect(stack, authorized, registered, null);
-    }
+    static void clear() { SERVER.clear(); }
 
-    static Optional<Snapshot> inspect(ItemStack stack, boolean authorized, Predicate<String> registered, Cache cache) {
-        if (!authorized || !EggStackSafety.isEgg(stack)) return Optional.empty();
-        // 2.4.1 also writes EGG_INFO on plaintext eggs. Never read or decrypt that component.
-        var components = PokemonEgg.Companion;
-        String raw = stack.get(components.getPOKEMON_PROPERTIES());
-        if (!validPlaintext(raw)) return Optional.empty();
-        var parsed = cache == null ? parse(raw) : cache.parsed.computeIfAbsent(raw, EggReader::parse);
-        return parsed.map(egg -> egg.forViewer(registered).withTimer(stack.get(components.getTIMER())));
-    }
-
-    static boolean validPlaintext(String raw) {
-        return raw != null && raw.length() <= 32768 && !raw.isBlank();
-    }
-
-    private static Optional<Snapshot> parse(String raw) {
+    private static Optional<Snapshot> read(StackedEggs.Entry egg) {
+        // Same order as Cobbreeding: readable data first, then the encrypted one.
+        if (egg.properties().isPresent()) return parse(egg.properties().get());
+        String info = egg.info().orElse("");
+        if (!valid(info)) return Optional.empty();
         try {
-            var p = PokemonProperties.Companion.parse(raw);
-            if (p.getSpecies() == null || p.getSpecies().isBlank()) return Optional.empty();
-            boolean astral = isAstral(p.getForm()) || p.getAspects().stream().anyMatch(EggReader::isAstral)
-                || p.getCustomProperties().stream().anyMatch(prop -> isAstral(prop.asString()));
-            return Optional.of(new Snapshot(p.getSpecies(), p.getForm(), p.getShiny(), null,
-                p.getNature(), p.getAbility(), p.getGender() == null ? null : p.getGender().name(),
-                classify(p.getShiny(), astral), readIVs(raw, p)));
+            var properties = EggUtilities.decrypt(info);
+            return snapshot(properties.asString(" "), properties);
+        } catch (Exception unreadable) {
+            // Kotlin code throws checked exceptions too (wrong key, damaged data).
+            return Optional.empty();
+        }
+    }
+
+    static boolean valid(String raw) { return raw != null && !raw.isBlank() && raw.length() <= MAX_LENGTH; }
+
+    static Optional<Snapshot> parse(String raw) {
+        if (!valid(raw)) return Optional.empty();
+        try {
+            return snapshot(raw, PokemonProperties.Companion.parse(raw));
         } catch (RuntimeException invalidData) {
             return Optional.empty();
         }
+    }
+
+    private static Optional<Snapshot> snapshot(String raw, PokemonProperties p) {
+        if (p.getSpecies() == null || p.getSpecies().isBlank()) return Optional.empty();
+        boolean astral = isAstral(p.getForm()) || p.getAspects().stream().anyMatch(EggReader::isAstral)
+            || p.getCustomProperties().stream().anyMatch(prop -> isAstral(prop.asString()));
+        return Optional.of(new Snapshot(p.getSpecies(), p.getForm(), p.getNature(), p.getAbility(),
+            p.getGender() == null ? null : p.getGender().name(), classify(p.getShiny(), astral), readIVs(raw, p)));
     }
 
     static boolean isAstral(String value) {
@@ -85,8 +90,8 @@ public final class EggReader {
     private static final Pattern IV = Pattern.compile(
         "(?:^|\\s)(hp|attack|defence|special_attack|special_defence|speed)_iv=(\\S*)", Pattern.CASE_INSENSITIVE);
 
-    static Map<String,Integer> explicitIVs(String raw) {
-        var result = new LinkedHashMap<String,Integer>();
+    static Map<String, Integer> explicitIVs(String raw) {
+        var result = new LinkedHashMap<String, Integer>();
         var seen = new HashSet<String>();
         var matcher = IV.matcher(raw);
         while (matcher.find()) {
@@ -105,7 +110,7 @@ public final class EggReader {
         return result;
     }
 
-    private static Map<String,Integer> readIVs(String raw, PokemonProperties p) {
+    private static Map<String, Integer> readIVs(String raw, PokemonProperties p) {
         var ivs = p.getIvs();
         if (ivs == null) return Map.of();
         var result = explicitIVs(raw);
@@ -118,7 +123,5 @@ public final class EggReader {
         return astral ? (shiny ? Kind.LUCID : Kind.ASTRAL) : (shiny ? Kind.SHINY : Kind.REGULAR);
     }
 
-    static long baseSeconds(int ticks) {
-        return (ticks + 19L) / 20;
-    }
+    static long seconds(int ticks) { return Math.max(0, (ticks + 19L) / 20); }
 }

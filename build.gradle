@@ -1,8 +1,15 @@
-plugins { id 'java'; id 'net.neoforged.moddev' version '2.0.107' }
+plugins { id 'java'; id 'net.neoforged.moddev' version '2.0.150' }
 group = 'land.nimmerland.eggmanager'
-version = '0.1.0-alpha'
+version = '0.2.0-alpha'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
-neoForge { version = '21.1.265' }
+neoForge {
+    version = '21.1.265'
+    mods { nimmerland_egg_manager { sourceSet sourceSets.main } }
+    runs {
+        client { client() }
+        server { server(); programArgument '--nogui' }
+    }
+}
 repositories { mavenCentral() }
 dependencies {
     compileOnly fileTree(dir: 'libs', include: ['*.jar'])
@@ -22,8 +29,3 @@ test {
 sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
 sourceSets.test.runtimeClasspath += sourceSets.main.runtimeClasspath
 
-// Optional class/signature checks. These JARs never enter the shipped mod.
-if (project.hasProperty('storageJars')) {
-    sourceSets.test.java.srcDir 'src/storageTest/java'
-    dependencies { testRuntimeOnly fileTree(dir: project.property('storageJars'), include: ['*.jar']) }
-}
