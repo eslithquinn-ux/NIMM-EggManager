@@ -10,9 +10,13 @@
     "InventoryMixin",
     "PokemonEggMixin",
     "ShapelessRecipeMixin",
+    "SophisticatedHelperMixin",
     "SophisticatedInteractionsMixin",
     "SophisticatedMenuMixin",
-    "SophisticatedSorterMixin"
+    "SophisticatedSorterMixin",
+    "SophisticatedStorageMixin",
+    "SophisticatedTransferMixin",
+    "TomsTerminalMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

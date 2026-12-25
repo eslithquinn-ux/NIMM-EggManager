@@ -8,7 +8,7 @@ import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** After hatching, the next egg of the pile comes up. It hatches a second later. */
+/** After hatching, the next egg of the pile comes up. It hatches when its own time is up. */
 @Mixin(PokemonEgg.class)
 abstract class PokemonEggMixin {
     @WrapOperation(method = "inventoryTick",
